@@ -232,7 +232,7 @@ async function resetPassword(email) {
     throw new Error("Authentication service is not available. Please refresh and try again.");
   }
 
-  const redirectTo = `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, "")}reset%20password.html`;
+  const redirectTo = `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, "")}reset-password.html`;
 
   const { error } = await window.supabaseClient.auth.resetPasswordForEmail(email, {
     redirectTo,

@@ -328,7 +328,7 @@ function initLoginForm() {
       }
 
       showSuccess("Signed in successfully. Redirecting…");
-      redirectByRole(profile.role);
+      setTimeout(() => redirectByRole(profile.role), 650);
     } catch (err) {
       showError(err.message || "Unable to sign in. Please try again.");
     } finally {

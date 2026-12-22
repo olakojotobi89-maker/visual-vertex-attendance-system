@@ -789,3 +789,157 @@ button:focus-visible {
     padding-block: var(--space-2xl) var(--space-2xl);
   }
 }
+
+/* VSAS unified enterprise surfaces */
+:root {
+  --glass-white: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(17, 17, 17, 0.09);
+  --glass-highlight: rgba(255, 255, 255, 0.72);
+  --surface-shadow: 0 14px 38px rgba(24, 29, 39, 0.09);
+  --surface-shadow-soft: 0 5px 18px rgba(24, 29, 39, 0.06);
+  --motion-enter: cubic-bezier(.2, .75, .25, 1);
+}
+
+.profile-card,
+.attendance-card,
+.stat-card,
+.quick-action-card,
+.activity-section,
+.profile-edit-card,
+.announcement-card,
+.table-card,
+.toolbar,
+.dashboard-heading,
+.section-header {
+  background: var(--glass-white);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--surface-shadow-soft);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+}
+
+.profile-card,
+.attendance-card,
+.stat-card,
+.quick-action-card,
+.activity-section,
+.profile-edit-card,
+.announcement-card,
+.table-card {
+  transition:
+    transform 220ms var(--motion-enter),
+    box-shadow 220ms var(--motion-enter),
+    border-color 180ms ease,
+    background 180ms ease;
+}
+
+.stat-card:hover,
+.quick-action-card:hover,
+.profile-card:hover,
+.attendance-card:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--surface-shadow);
+  border-color: rgba(229, 57, 53, 0.18);
+}
+
+.btn,
+.nav-link,
+.sidebar-link,
+.icon-btn,
+.avatar-btn,
+.password-toggle {
+  transition:
+    transform 140ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease;
+}
+
+.btn:active,
+.nav-link:active,
+.sidebar-link:active,
+.icon-btn:active,
+.avatar-btn:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.form-control,
+.toolbar-select,
+input,
+textarea,
+select {
+  box-shadow:
+    inset 0 2px 5px rgba(17, 17, 17, 0.035),
+    0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.dashboard-main,
+.dashboard-content,
+.profile-page-row,
+.dash-top-row,
+.dash-stats-grid,
+.quick-actions-grid,
+.activity-section,
+.profile-edit-card {
+  animation: vsas-enter 460ms var(--motion-enter) both;
+}
+
+.dash-stats-grid > *,
+.quick-actions-grid > *,
+.profile-page-row > * {
+  animation: vsas-enter 500ms var(--motion-enter) both;
+}
+
+.dash-stats-grid > *:nth-child(2),
+.quick-actions-grid > *:nth-child(2),
+.profile-page-row > *:nth-child(2) {
+  animation-delay: 55ms;
+}
+
+.dash-stats-grid > *:nth-child(3),
+.quick-actions-grid > *:nth-child(3) {
+  animation-delay: 110ms;
+}
+
+.dash-stats-grid > *:nth-child(4),
+.quick-actions-grid > *:nth-child(4) {
+  animation-delay: 165ms;
+}
+
+@keyframes vsas-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.loading-skeleton {
+  min-height: 18px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #eceef2 25%, #f7f8fa 50%, #eceef2 75%);
+  background-size: 200% 100%;
+  animation: vsas-skeleton 1.2s linear infinite;
+}
+
+@keyframes vsas-skeleton {
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-main,
+  .dashboard-content,
+  .profile-page-row,
+  .dash-top-row,
+  .dash-stats-grid,
+  .quick-actions-grid,
+  .activity-section,
+  .profile-edit-card,
+  .dash-stats-grid > *,
+  .quick-actions-grid > *,
+  .profile-page-row > * {
+    animation: none !important;
+  }
+}

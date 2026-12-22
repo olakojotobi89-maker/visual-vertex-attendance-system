@@ -21,9 +21,9 @@ html, body {
 }
 
 :root {
-  --dash-primary: var(--color-primary, #2f5eff);
-  --dash-primary-dark: var(--color-primary-dark, #1f45d1);
-  --dash-primary-soft: var(--color-primary-soft, #eaf0ff);
+  --dash-primary: var(--primary, #e53935);
+  --dash-primary-dark: var(--primary-dark, #c62828);
+  --dash-primary-soft: var(--primary-tint, #fdeaea);
 
   --dash-success: var(--color-success, #17a468);
   --dash-success-soft: var(--color-success-soft, #e6f7ef);

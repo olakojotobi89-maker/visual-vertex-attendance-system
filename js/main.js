@@ -86,6 +86,14 @@
       // Opening the panel does not change recipient read state.
     }
 
+    function initProfileMenu() {
+      var trigger = document.getElementById("profileMenuTrigger");
+      if (!trigger) return;
+      trigger.addEventListener("click", function () {
+        window.location.href = "profile.html";
+      });
+    }
+
     function closePanel() {
       panel.classList.remove("is-open");
       bell.setAttribute("aria-expanded", "false");
@@ -117,5 +125,6 @@
   document.addEventListener("DOMContentLoaded", function () {
     initSidebar();
     initNotifications();
+    initProfileMenu();
   });
 })();

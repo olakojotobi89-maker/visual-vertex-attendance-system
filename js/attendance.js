@@ -2,15 +2,15 @@
    VSAS — attendance.js
    Logic for the dedicated staff attendance page.
 
-   Reuses core logic and helpers from dashboard.js for consistency in
-   check-in/out actions, stats calculation, and PDF generation.
+   Uses the shared VSAS attendance conventions. PDF dependencies load only
+   when export is requested through js/pdf-library.js.
 
    Depends on (must be loaded first, in this order):
      1. Supabase CDN            -> window.supabase
-     2. jsPDF + jsPDF-AutoTable -> window.jspdf.jsPDF / doc.autoTable
-     3. js/supabase.js          -> window.supabaseClient
-     4. js/auth.js              -> window.VSASAuth (requireAuth, etc.)
-     5. js/main.js              -> Shared UI (sidebar, notifications)
+     2. js/supabase.js          -> window.supabaseClient
+     3. js/auth.js              -> window.VSASAuth (requireAuth, etc.)
+     4. js/main.js              -> Shared UI (sidebar, notifications)
+     5. js/pdf-library.js       -> window.VSASPdf.load() on export
    ========================================================= */
 
 (function () {
@@ -299,23 +299,33 @@
     els.downloadPdfBtn.classList.toggle("is-loading", isLoading);
   }
 
+  function getPdfErrorMessage(error, phase) {
+    if (window.VSASPdf && typeof window.VSASPdf.getErrorMessage === "function") {
+      return window.VSASPdf.getErrorMessage(error, phase);
+    }
+    return "PDF export could not be initialized. Please reload the page and try again.";
+  }
+
   async function handlePdfExport() {
     if (isExportingPdf || !currentUser) return;
     showPdfError(null);
-
-    const jsPDFCtor = window.jspdf && window.jspdf.jsPDF;
-    if (!jsPDFCtor || typeof jsPDFCtor.prototype.autoTable !== "function") {
-      showPdfError("PDF library is not available. Please check your connection.");
-      return;
-    }
 
     const periodKey = els.historyPeriodSelect.value;
     const { start, end } = getPeriodRange(periodKey);
 
     isExportingPdf = true;
     setPdfButtonLoading(true);
+    let errorPhase = "library";
 
     try {
+      if (!window.VSASPdf || typeof window.VSASPdf.load !== "function") {
+        const error = new Error("The PDF loader did not initialize.");
+        error.name = "PdfLibraryLoadError";
+        throw error;
+      }
+      const jsPDFCtor = await window.VSASPdf.load();
+
+      errorPhase = "data";
       const { data, error } = await window.supabaseClient
         .from("attendance")
         .select("attendance_date, check_in, check_out")
@@ -326,16 +336,10 @@
 
       if (error) throw error;
 
-      // This reuses the exact PDF generation logic from dashboard.js,
-      // which is not included here to avoid duplication. We assume a
-      // global function or will need to import it if modularized.
-      // For now, we'll just call a placeholder.
-      // In a real refactor, this would be a shared utility.
+      errorPhase = "generation";
       if (window.generateAttendancePdf) {
         window.generateAttendancePdf(data || [], { periodLabel: periodKey, start, end }, currentProfile);
       } else {
-        // Since dashboard.js is not loaded, we must include the PDF logic here.
-        // This is a simplified copy.
         const doc = new jsPDFCtor();
         const fullName = `${currentProfile.first_name} ${currentProfile.last_name}`;
         doc.text(`Attendance Report for ${fullName}`, 20, 20);
@@ -358,8 +362,8 @@
       }
 
     } catch (err) {
-      console.error("[VSAS] PDF export failed:", err);
-      showPdfError(err.message || "Could not generate the PDF.");
+      console.error("[VSAS] PDF export failed during " + errorPhase + ":", err);
+      showPdfError(getPdfErrorMessage(err, errorPhase));
     } finally {
       isExportingPdf = false;
       setPdfButtonLoading(false);

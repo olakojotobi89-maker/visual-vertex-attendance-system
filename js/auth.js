@@ -23,7 +23,7 @@ const ROLE_REDIRECTS = {
   staff: "dashboard.html",
 };
 
-const LOGIN_PAGE = "login.html";
+const LOGIN_PAGE = "index.html";
 
 /* Browser-side safety helpers are UX protections; Auth/RLS remain authoritative. */
 window.VSASSecurity = Object.freeze({
@@ -232,7 +232,7 @@ async function resetPassword(email) {
     throw new Error("Authentication service is not available. Please refresh and try again.");
   }
 
-  const redirectTo = `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, "")}reset-password.html`;
+  const redirectTo = `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, "")}reset%20password.html`;
 
   const { error } = await window.supabaseClient.auth.resetPasswordForEmail(email, {
     redirectTo,

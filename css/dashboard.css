@@ -5,7 +5,9 @@
    ========================================================= */
 
 .dashboard-body {
-  background-color: var(--gray);
+  background:
+    radial-gradient(circle at 90% 8%, rgba(229, 57, 53, 0.055), transparent 22rem),
+    linear-gradient(145deg, #f7f7f8 0%, #f0f1f2 100%);
   min-height: 100vh;
 }
 
@@ -727,3 +729,49 @@
 }
 
 .notification-item--unread strong { color: var(--black); }
+
+/* Enterprise application surfaces */
+.app-topbar {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+.sidebar {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(16px);
+}
+.profile-card,
+.attendance-card,
+.stat-card,
+.quick-action-card,
+.activity-section,
+.profile-edit-card,
+.announcement-card,
+.table-card,
+.toolbar {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(17, 17, 17, 0.08);
+  box-shadow: 0 10px 30px rgba(17, 17, 17, 0.07);
+  backdrop-filter: blur(12px);
+}
+.sidebar-link.is-active {
+  background: var(--primary-tint);
+  color: var(--primary);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.btn-primary {
+  border-radius: 10px;
+  box-shadow: 0 8px 18px rgba(229, 57, 53, 0.20);
+}
+.stat-card,
+.quick-action-card,
+.profile-card,
+.attendance-card,
+.profile-edit-card,
+.announcement-card,
+.activity-section {
+  animation: dashboardEnter 0.42s cubic-bezier(.2,.75,.25,1) both;
+}
+@keyframes dashboardEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}

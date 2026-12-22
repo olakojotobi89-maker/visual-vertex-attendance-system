@@ -8,9 +8,9 @@
 
    Depends on (must be loaded first, in this order):
      1. Supabase CDN            -> window.supabase
-     2. jsPDF + jsPDF-AutoTable -> window.jspdf.jsPDF / doc.autoTable
-     3. js/supabase.js          -> window.supabaseClient
-     4. js/auth.js              -> window.VSASAuth (requireAuth, logout, etc.)
+     2. js/supabase.js          -> window.supabaseClient
+     3. js/auth.js              -> window.VSASAuth (requireAuth, logout, etc.)
+     4. js/pdf-library.js       -> window.VSASPdf.load() on export
    ========================================================= */
 
 (function () {
@@ -491,6 +491,13 @@
     els.downloadPdfBtn.classList.toggle("is-loading", isLoading);
   }
 
+  function getPdfErrorMessage(error, phase) {
+    if (window.VSASPdf && typeof window.VSASPdf.getErrorMessage === "function") {
+      return window.VSASPdf.getErrorMessage(error, phase);
+    }
+    return "PDF export could not be initialized. Please reload the page and try again.";
+  }
+
   /**
    * Click handler for "Download PDF". Reuses the exact same table/columns/
    * user_id filter that the already-working Recent Activity and personal
@@ -504,23 +511,23 @@
 
     showPdfError(null);
 
-    // A failed/blocked CDN load must only disable the PDF feature, never
-    // the rest of the dashboard — which has already finished initializing
-    // by the time this click can even happen.
-    const jsPDFCtor = window.jspdf && window.jspdf.jsPDF;
-    if (!jsPDFCtor) {
-      showPdfError("The PDF library didn't load. Please check your connection and try again.");
-      return;
-    }
-
     const periodKey = els.pdfPeriodSelect ? els.pdfPeriodSelect.value : "this-month";
     const periodLabel = PDF_PERIOD_LABELS[periodKey] || "This Month";
     const { start, end } = getPdfPeriodRange(periodKey);
 
     isExportingPdf = true;
     setPdfButtonLoading(true);
+    let errorPhase = "library";
 
     try {
+      if (!window.VSASPdf || typeof window.VSASPdf.load !== "function") {
+        const error = new Error("The PDF loader did not initialize.");
+        error.name = "PdfLibraryLoadError";
+        throw error;
+      }
+      await window.VSASPdf.load();
+
+      errorPhase = "data";
       const { data, error } = await window.supabaseClient
         .from("attendance")
         .select("attendance_date, check_in, check_out")
@@ -531,10 +538,11 @@
 
       if (error) throw error;
 
+      errorPhase = "generation";
       generateAttendancePdf(data || [], { periodLabel, start, end });
     } catch (err) {
-      console.error("[VSAS] PDF export failed:", err);
-      showPdfError(err.message || "Couldn't generate the PDF. Please try again.");
+      console.error("[VSAS] PDF export failed during " + errorPhase + ":", err);
+      showPdfError(getPdfErrorMessage(err, errorPhase));
     } finally {
       isExportingPdf = false;
       setPdfButtonLoading(false);
@@ -544,11 +552,17 @@
   /** Builds and downloads the PDF from already-fetched attendance rows. */
   function generateAttendancePdf(rows, { periodLabel, start, end }) {
     const jsPDFCtor = window.jspdf && window.jspdf.jsPDF;
-    if (!jsPDFCtor) throw new Error("The PDF library is not available.");
+    if (!jsPDFCtor) {
+      const error = new Error("jsPDF is not initialized.");
+      error.name = "PdfLibraryLoadError";
+      throw error;
+    }
 
     const doc = new jsPDFCtor({ unit: "pt", format: "a4" });
     if (typeof doc.autoTable !== "function") {
-      throw new Error("The PDF table library is not available.");
+      const error = new Error("jsPDF-AutoTable is not initialized.");
+      error.name = "PdfLibraryLoadError";
+      throw error;
     }
 
     const fullName = `${currentProfile?.first_name || ""} ${currentProfile?.last_name || ""}`.trim() || "Staff Member";
@@ -692,7 +706,7 @@
 
     if (!els.actionBtn) return; // Not on the dashboard page
 
-    // --- Auth guard: redirects to login.html if not signed in / inactive. ---
+    // --- Auth guard: redirects to index.html if not signed in / inactive. ---
     const auth = await window.VSASAuth.requireAuth();
     if (!auth) return;
 

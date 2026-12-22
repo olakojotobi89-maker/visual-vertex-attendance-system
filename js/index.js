@@ -3,7 +3,7 @@
    js/index.js
    Sends every "Get Started" button to the login page.
 
-   The href on these buttons already points to pages/login.html,
+   The href on these buttons already points to index.html,
    so navigation works even if JavaScript fails to load — this
    script only adds a brief fade-out transition on the way out.
    ========================================================= */

@@ -19,7 +19,7 @@
         <h1>Admin Workspace</h1>
         <p>Visual Vertex staff administration and operations.</p>
       </div>
-      <a class="vsas-back-link" href="index.html">Sign out</a>
+      <a class="vsas-back-link" href="index.html" id="adminSignOut">Sign out</a>
     </header>
 
     <section class="vsas-grid" aria-label="Administration actions">
@@ -41,6 +41,11 @@
       if (!["admin","hr","manager","ceo"].includes(String(auth.profile.role).toLowerCase())) {
         location.href = "dashboard.html";
       }
+      const signOut = document.getElementById("adminSignOut");
+      signOut?.addEventListener("click", (event) => {
+        event.preventDefault();
+        VSASAuth.logout();
+      });
     });
   </script>
 </body>

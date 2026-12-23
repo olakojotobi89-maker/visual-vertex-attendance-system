@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document Centre — VSAS | Visual Vertex Technology Company</title>
+  <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/dashboard.css"><link rel="stylesheet" href="css/responsive.css"><link rel="stylesheet" href="css/workforce.css"><link rel="stylesheet" href="css/vsas-theme.css">
+</head>
+<body class="dashboard-body">
+  <header class="app-topbar"><div class="app-topbar-inner">
+    <div class="app-topbar-left"><button class="sidebar-toggle" id="sidebarToggle" aria-label="Open navigation menu"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.75"/></svg></button><a href="dashboard.html" class="brand"><img src="images/logo.png" alt="Visual Vertex Technology Company Logo" class="company-logo"></a></div>
+    <div class="app-topbar-right"><button class="avatar-btn" id="profileMenuTrigger"><span class="avatar-circle" id="topAvatarCircle">--</span><span class="avatar-btn-name" id="topAvatarName">Loading…</span></button></div>
+  </div></header>
+  <div class="app-body">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <div class="sidebar-brand"><img src="images/logo.png" alt="Visual Vertex Technology Company Logo" class="company-logo"></div>
+      <nav class="sidebar-nav">
+        <a href="dashboard.html" class="sidebar-link" id="staffDashboardLink">Dashboard</a>
+        <a href="admin-dashboard.html" class="sidebar-link" id="adminDashboardLink" hidden>Admin Dashboard</a>
+        <a href="attendance.html" class="sidebar-link">Attendance</a>
+        <a href="announcements.html" class="sidebar-link">Company Announcements</a>
+        <a href="workforce.html" class="sidebar-link">Workforce</a>
+        <a href="document-center.html" class="sidebar-link is-active" data-vsas-document-centre="true">Document Centre</a>
+        <a href="profile.html" class="sidebar-link">My Profile</a>
+        <a href="settings.html" class="sidebar-link">Settings</a>
+        <div class="sidebar-divider"></div><a href="index.html" class="sidebar-link sidebar-link--logout" id="logoutLink">Logout</a>
+      </nav>
+    </aside>
+    <main class="dashboard-main workforce-main">
+      <div class="workforce-heading"><div><h1 id="documentPageTitle">Document Centre</h1><p id="documentPageSubtitle">Documents available to you</p></div></div>
+
+      <div class="document-centre-toolbar">
+        <input id="documentSearch" type="search" class="toolbar-select" placeholder="Search documents">
+        <select id="documentCategoryFilter" class="toolbar-select" aria-label="Filter document category"><option value="All">All categories</option><option>Company Policies</option><option>Internship Documents</option><option>Training Materials</option><option>Certificates</option><option>HR Documents</option><option>Operational Documents</option><option>Company Resources</option><option>Confidential Documents</option><option>Other</option></select>
+      </div>
+      <div id="documentList" class="document-list"></div>
+    </main>
+  </div>
+  <script src="js/vendor/supabase-2.121.0.js"></script><script src="js/supabase.js"></script><script src="js/auth.js"></script><script src="js/main.js"></script><script src="js/document-center.js?v=20261223"></script><script src="js/vsas-ui.js"></script>
+</body>
+</html>

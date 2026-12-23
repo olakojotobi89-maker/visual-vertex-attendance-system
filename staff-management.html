@@ -127,6 +127,13 @@
 
       <main class="dashboard-main">
 
+        <div class="staff-workspace-tabs" role="tablist" aria-label="Staff Management sections">
+          <button type="button" class="staff-workspace-tab is-active" id="staffRecordsTab" data-panel="staffRecordsPanel" role="tab" aria-selected="true">Staff Records</button>
+          <button type="button" class="staff-workspace-tab" id="documentManagementTab" data-panel="documentManagementPanel" role="tab" aria-selected="false">Document Management</button>
+        </div>
+
+        <section id="staffRecordsPanel" class="staff-workspace-panel is-active" role="tabpanel">
+
         <!-- Stat cards -->
         <section class="stats-grid" aria-label="Staff statistics">
           <div class="stat-card">
@@ -316,6 +323,47 @@
           <div class="pagination" id="pagination">
             <span id="paginationSummary">Showing 0 of 0</span>
             <div class="pagination-controls" id="paginationControls"></div>
+          </div>
+        </section>
+
+        </section>
+
+        <section id="documentManagementPanel" class="staff-workspace-panel" role="tabpanel" hidden>
+          <div class="table-card document-management-card">
+            <div class="document-management-header">
+              <div><h2>Document Management</h2><p>Upload and distribute company documents to authorised audiences.</p></div>
+            </div>
+            <form id="adminDocumentUploadForm" class="document-management-form">
+              <div class="document-management-grid">
+                <label>Document title<input name="title" required></label>
+                <label>Category<select name="category" required><option>Company Policies</option><option>Internship Documents</option><option>Training Materials</option><option>Certificates</option><option>HR Documents</option><option>Operational Documents</option><option>Company Resources</option><option>Confidential Documents</option><option>Other</option></select></label>
+                <label class="document-management-wide">Description<textarea name="description" rows="3" required></textarea></label>
+                <fieldset class="document-management-wide document-audience-fieldset">
+                  <legend>Document audience</legend>
+                  <div class="document-audience-options">
+                    <label><input type="checkbox" name="audience" value="admin"> Administrators only</label>
+                    <label><input type="checkbox" name="audience" value="all_staff"> All staff</label>
+                    <label><input type="checkbox" name="audience" value="all_interns"> All interns</label>
+                    <label><input type="checkbox" name="audience" value="selected"> Selected audience</label>
+                  </div>
+                  <div id="selectedDocumentAudience" class="selected-document-audience" hidden>
+                    <div><strong>Selected staff</strong><div id="selectedStaffAudience" class="document-audience-checks"></div></div>
+                    <div><strong>Selected interns</strong><div id="selectedInternAudience" class="document-audience-checks"></div></div>
+                    <div><strong>Departments</strong><div id="selectedDepartmentAudience" class="document-audience-checks"></div></div>
+                    <div><strong>Roles / groups</strong><div id="selectedRoleAudience" class="document-audience-checks"></div></div>
+                  </div>
+                </fieldset>
+                <label class="document-management-wide">File<input name="file" type="file" required></label>
+              </div>
+              <button type="submit" class="btn-add-staff">Upload document</button>
+            </form>
+          </div>
+          <div class="table-card">
+            <div class="toolbar" style="padding:16px 20px 0">
+              <input type="search" id="adminDocumentSearch" class="toolbar-select" placeholder="Search documents" aria-label="Search documents">
+              <select id="adminDocumentCategory" class="toolbar-select" aria-label="Filter document category"><option value="All">All categories</option><option>Company Policies</option><option>Internship Documents</option><option>Training Materials</option><option>Certificates</option><option>HR Documents</option><option>Operational Documents</option><option>Company Resources</option><option>Confidential Documents</option><option>Other</option></select>
+            </div>
+            <div id="adminDocumentList" class="admin-document-list"></div>
           </div>
         </section>
 
@@ -568,6 +616,7 @@
 <script src="js/auth.js"></script>
 <script src="js/main.js"></script>
 <script src="js/staff-management.js"></script>
+<script src="js/staff-document-management.js"></script>
 <script src="js/notifications.js"></script>
 <!-- NEW: Birthday Celebration feature. Self-contained; does not touch staff-management.js. -->
 <script src="js/birthday-celebration.js"></script>

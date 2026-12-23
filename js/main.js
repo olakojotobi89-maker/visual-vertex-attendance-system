@@ -126,5 +126,12 @@
     initSidebar();
     initNotifications();
     initProfileMenu();
+    document.querySelectorAll("[data-vsas-document-centre='true']").forEach(function (link) {
+      link.setAttribute("href", "document-center.html");
+      link.addEventListener("click", function (event) {
+        event.preventDefault();
+        window.location.assign("document-center.html");
+      });
+    });
   });
 })();

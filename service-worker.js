@@ -31,7 +31,7 @@
 
 "use strict";
 
-const CACHE_VERSION = "vsas-shell-v1";
+const CACHE_VERSION = "vsas-shell-v2";
 
 /* Only public, non-sensitive files belong here. */
 const PRECACHE_URLS = [

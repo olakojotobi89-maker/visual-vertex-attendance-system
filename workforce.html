@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workforce — VSAS | Visual Vertex Technology Company</title>
+  <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/dashboard.css"><link rel="stylesheet" href="css/responsive.css"><link rel="stylesheet" href="css/workforce.css"><link rel="stylesheet" href="css/vsas-theme.css">
+</head>
+<body class="dashboard-body">
+  <header class="app-topbar"><div class="app-topbar-inner">
+    <div class="app-topbar-left"><button class="sidebar-toggle" id="sidebarToggle" aria-label="Open navigation menu"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.75"/></svg></button><a href="dashboard.html" class="brand"><img src="images/logo.png" alt="Visual Vertex Technology Company Logo" class="company-logo"></a></div>
+    <div class="app-topbar-right"><button class="avatar-btn" id="profileMenuTrigger"><span class="avatar-circle" id="topAvatarCircle">--</span><span class="avatar-btn-name" id="topAvatarName">Loading…</span></button></div>
+  </div></header>
+  <div class="app-body">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <div class="sidebar-brand"><img src="images/logo.png" alt="Visual Vertex Technology Company Logo" class="company-logo"></div>
+      <nav class="sidebar-nav">
+        <a href="dashboard.html" class="sidebar-link">Dashboard</a>
+        <a href="attendance.html" class="sidebar-link">Attendance</a>
+        <a href="announcements.html" class="sidebar-link">Company Announcements</a>
+        <a href="workforce.html" class="sidebar-link is-active">Workforce</a>
+        <a href="document-center.html" class="sidebar-link">Document Centre</a>
+        <a href="profile.html" class="sidebar-link">My Profile</a>
+        <a href="settings.html" class="sidebar-link">Settings</a>
+        <div class="sidebar-divider"></div><a href="index.html" class="sidebar-link sidebar-link--logout" id="logoutLink">Logout</a>
+      </nav>
+    </aside>
+    <main class="dashboard-main workforce-main">
+      <div class="workforce-heading"><div><h1>Workforce Management</h1><p>Tasks, leave, performance, documents and support</p></div></div>
+      <div class="workforce-tabs" role="tablist">
+        <button class="workforce-tab is-active" data-panel="tasksPanel">Task Management</button>
+        <button class="workforce-tab" data-panel="leavePanel">Leave &amp; Permissions</button>
+        <button class="workforce-tab" data-panel="performancePanel">Performance</button>
+        <button class="workforce-tab" data-panel="ticketsPanel">Helpdesk</button>
+      </div>
+
+      <section class="workforce-panel is-active" id="tasksPanel">
+        <form id="taskForm" class="module-form" data-manager-only hidden>
+          <div class="module-form-grid"><label>Task title<input name="title" required></label><label>Assignee<input name="assignee" required></label><label>Priority<select name="priority"><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option></select></label><label>Deadline<input name="deadline" type="date" required></label><label class="module-form-full">Description<textarea name="description" required></textarea></label></div><button class="btn btn-primary" type="submit">Assign task</button>
+        </form>
+        <div class="module-toolbar"><input id="taskSearch" type="search" class="toolbar-select" placeholder="Search tasks"><select id="taskStatusFilter" class="toolbar-select"><option>All</option><option>Pending</option><option>In Progress</option><option>Under Review</option><option>Completed</option></select></div>
+        <div id="taskList" class="module-grid"></div>
+      </section>
+
+      <section class="workforce-panel" id="leavePanel">
+        <form id="leaveForm" class="module-form"><div class="module-form-grid"><label>Leave category<select name="leaveType"><option>Annual Leave</option><option>Sick Leave</option><option>Personal Leave</option><option>Other</option></select></label><label>Start date<input name="startDate" type="date" required></label><label>End date<input name="endDate" type="date" required></label><label>Supporting document<input type="file"></label><label class="module-form-full">Description<textarea name="leaveDescription" required></textarea></label></div><button class="btn btn-primary" type="submit">Submit request</button></form>
+        <div class="stats-mini"><div class="stat-mini"><strong>18</strong><span>Annual leave days</span></div><div class="stat-mini"><strong>10</strong><span>Available days</span></div><div class="stat-mini"><strong>1</strong><span>Pending request</span></div></div><div id="leaveList" class="module-grid"></div>
+      </section>
+
+      <section class="workforce-panel" id="performancePanel">
+        <div class="stats-mini"><div class="stat-mini"><strong>82%</strong><span>Overall score</span></div><div class="stat-mini"><strong>5</strong><span>Tasks completed</span></div><div class="stat-mini"><strong>1</strong><span>Overdue tasks</span></div><div class="stat-mini"><strong>96%</strong><span>Attendance</span></div></div>
+        <div class="module-card"><h3>Monthly performance</h3><div class="performance-bars"><div class="performance-row"><span>Task quality</span><div class="performance-track"><div class="performance-fill" style="width:86%"></div></div><strong>86</strong></div><div class="performance-row"><span>Deadline</span><div class="performance-track"><div class="performance-fill" style="width:78%"></div></div><strong>78</strong></div><div class="performance-row"><span>Contribution</span><div class="performance-track"><div class="performance-fill" style="width:84%"></div></div><strong>84</strong></div><div class="performance-row"><span>Responsibility</span><div class="performance-track"><div class="performance-fill" style="width:80%"></div></div><strong>80</strong></div></div></div>
+        <form class="module-form" data-manager-only hidden><div class="module-form-grid"><label>Evaluation period<select><option>December 2026</option><option>Q4 2026</option></select></label><label>Overall score<input type="number" min="0" max="100" value="82"></label><label class="module-form-full">Manager feedback<textarea>Strong task ownership and consistent communication.</textarea></label></div><button class="btn btn-primary" type="button">Save evaluation</button></form>
+      </section>
+
+      <section class="workforce-panel" id="ticketsPanel">
+        <form id="ticketForm" class="module-form"><div class="module-form-grid"><label>Category<select name="ticketCategory"><option>Technical Issues</option><option>Account Access</option><option>Work-related Issues</option><option>Equipment Requests</option><option>Other</option></select></label><label>Priority<select name="ticketPriority"><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option></select></label><label class="module-form-full">Description<textarea name="ticketDescription" required></textarea></label><label>Attachment<input type="file"></label></div><button class="btn btn-primary" type="submit">Create ticket</button></form><div id="ticketList" class="module-grid"></div>
+      </section>
+    </main>
+  </div>
+  <script src="js/vendor/supabase-2.121.0.js"></script><script src="js/supabase.js"></script><script src="js/auth.js"></script><script src="js/main.js"></script><script src="js/workforce.js"></script><script src="js/vsas-ui.js"></script>
+</body>
+</html>

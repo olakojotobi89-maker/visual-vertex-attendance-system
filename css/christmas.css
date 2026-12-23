@@ -1,0 +1,19 @@
+/* SEASONAL: remove this file, js/christmas.js and their two tags in index.html after the holidays. */
+.xmas-sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;}
+.xmas-glow{position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(34rem 24rem at 10% 18%,rgba(255,184,92,.20),transparent 70%),
+             radial-gradient(30rem 22rem at 92% 82%,rgba(255,184,92,.14),transparent 70%),
+             radial-gradient(70rem 22rem at 50% 115%,rgba(28,92,66,.45),transparent 70%);}
+.xmas-lights{position:fixed;top:0;left:0;right:0;height:46px;z-index:3;pointer-events:none;display:flex;justify-content:space-around;overflow:hidden;}
+.xmas-lights::before{content:"";position:absolute;left:0;right:0;top:-9px;height:18px;
+  background:radial-gradient(60px 14px at 50% 0,transparent 92%,rgba(255,255,255,.22) 96%,transparent 101%) 0 0/120px 18px repeat-x;}
+.xmas-lights i{position:relative;width:8px;height:12px;margin-top:9px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;
+  background:#ffd08a;box-shadow:0 0 10px 3px rgba(255,190,100,.6);animation:xmas-twinkle 3.6s ease-in-out infinite;}
+.xmas-lights i::before{content:"";position:absolute;top:-4px;left:2px;width:4px;height:4px;background:#45484f;border-radius:1px;}
+.xmas-lights i:nth-child(even){margin-top:16px;animation-delay:-1.8s;}
+.xmas-lights i:nth-child(3n){background:#ff6b6b;box-shadow:0 0 10px 3px rgba(255,80,80,.55);animation-delay:-.9s;}
+@keyframes xmas-twinkle{50%{opacity:.55}}
+.xmas-greeting{margin:0 0 1.25rem;padding:.8rem 1rem;text-align:center;border-radius:14px;font-size:.84rem;line-height:1.5;
+  color:#5a3a12;background:linear-gradient(180deg,#fff8ea,#fdeecd);border:1px solid #f0d9a6;box-shadow:inset 0 1px 0 #fff;}
+.xmas-greeting strong{display:block;color:#8d1420;font-size:.95rem;font-weight:600;}
+@media (prefers-reduced-motion:reduce){.xmas-sky{display:none;}.xmas-lights i{animation:none;}}

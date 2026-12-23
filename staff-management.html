@@ -26,6 +26,7 @@
   <link rel="apple-touch-icon" href="images/icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="css/pwa.css" />
   <script src="js/pwa.js"></script>
+  <link rel="stylesheet" href="css/vsas-theme.css" />
 </head>
 <body class="dashboard-body">
 
@@ -104,10 +105,10 @@
         </div>
 
         <div class="header-right">
-          <button type="button" class="icon-btn" aria-label="Notifications">
+          <a href="notifications.html" class="icon-btn" aria-label="Notifications">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="18" height="18"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9Z" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.73 21a2 2 0 0 1-3.46 0" stroke-linecap="round"/></svg>
             <span class="notif-dot" aria-hidden="true"></span>
-          </button>
+          </a>
 
           <div class="admin-profile">
             <div class="admin-avatar" id="adminAvatar">--</div>
@@ -470,7 +471,7 @@
           <div class="form-group"><label class="form-label">Phone</label><input id="editPhone" class="form-control"></div>
           <div class="form-group"><label class="form-label">Position</label><input id="editPosition" class="form-control"></div>
           <div class="form-group"><label class="form-label">Department</label><input id="editDepartment" class="form-control"></div>
-          <div class="form-group"><label class="form-label">Role</label><select id="editRole" class="form-control"><option value="admin">Admin</option><option value="hr">HR</option><option value="manager">Manager</option><option value="ceo">CEO</option><option value="staff">Staff</option></option><option value="intern">Intern</option></select></div>
+          <div class="form-group"><label class="form-label">Role</label><select id="editRole" class="form-control"><option value="admin">Admin</option><option value="hr">HR</option><option value="manager">Manager</option><option value="ceo">CEO</option><option value="staff">Staff</option><option value="intern">Intern</option></select></div>
           <div class="form-group span-2"><label><input type="checkbox" id="editIsActive"> Active staff member</label></div>
         </div></div>
         <div class="modal-footer"><button type="button" class="btn btn-secondary" id="cancelEditStaffBtn">Cancel</button><button type="submit" class="btn btn-primary" id="saveEditStaffBtn">Save Changes</button></div>
@@ -562,7 +563,7 @@
   </div>
 
   <!-- Load order: Supabase CDN -> supabase.js (client init) -> auth.js (session/guards) -> staff-management.js (page logic) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/vendor/supabase-2.121.0.js"></script>
 <script src="js/supabase.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/main.js"></script>
@@ -570,5 +571,6 @@
 <script src="js/notifications.js"></script>
 <!-- NEW: Birthday Celebration feature. Self-contained; does not touch staff-management.js. -->
 <script src="js/birthday-celebration.js"></script>
+<script src="js/vsas-ui.js"></script>
 </body>
 </html>

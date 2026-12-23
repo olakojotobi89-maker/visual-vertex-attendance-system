@@ -22,6 +22,7 @@
   <link rel="apple-touch-icon" href="images/icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="css/pwa.css" />
   <script src="js/pwa.js"></script>
+  <link rel="stylesheet" href="css/vsas-theme.css" />
 </head>
 <body class="dashboard-body">
 
@@ -92,7 +93,7 @@
           <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M9 12.5l2 2 4-4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="8.25" stroke="currentColor" stroke-width="1.5"/></svg>
           Attendance
         </a>
-        <a href="attendance.html" class="sidebar-link">
+        <a href="attendance.html#history" class="sidebar-link">
           <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M6 20V10M12 20V4M18 20v-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
           Attendance History
         </a>
@@ -185,7 +186,7 @@
 
       <!-- Attendance History -->
       <div class="section-header">
-        <h2 class="section-title">Attendance History</h2>
+        <h2 class="section-title" id="history" style="scroll-margin-top:84px">Attendance History</h2>
         <div class="section-actions">
           <select id="historyPeriodSelect" class="toolbar-select" aria-label="Select history period">
             <option value="this-month">This Month</option>
@@ -230,12 +231,13 @@
     </main>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/vendor/supabase-2.121.0.js"></script>
 
   <script src="js/supabase.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/main.js"></script>
   <script src="js/pdf-library.js"></script>
   <script src="js/attendance.js"></script>
+<script src="js/vsas-ui.js"></script>
 </body>
 </html>

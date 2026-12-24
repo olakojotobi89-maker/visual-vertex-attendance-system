@@ -5,6 +5,7 @@
   let user = null;
   let documents = [];
   let channel = null;
+  let initialized = false;
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[c]));
@@ -134,6 +135,8 @@
   }
 
   async function init() {
+    if (initialized) return;
+    initialized = true;
     const auth = await window.VSASAuth.requireAuth();
     if (!auth) return;
     user = auth.user;

@@ -92,6 +92,47 @@
     }
   }
 
+  function resolveSelectedUserIds(selectedPeople, selectedDepartments, selectedRoles) {
+    const selectedSet = new Set();
+    for (const id of selectedPeople) {
+      if (recipients.some(person => person.id === id && person.is_active !== false)) selectedSet.add(id);
+    }
+    for (const departmentId of selectedDepartments) {
+      for (const person of recipients) {
+        if (person.is_active !== false && String(person.department_id) === String(departmentId)) selectedSet.add(person.id);
+      }
+    }
+    for (const role of selectedRoles) {
+      for (const person of recipients) {
+        if (person.is_active !== false && String(person.role || "").toLowerCase() === String(role).toLowerCase()) selectedSet.add(person.id);
+      }
+    }
+    return [...selectedSet].filter(Boolean);
+  }
+
+  function renderRecipientManager(document) {
+    const existing = assignments.filter(row => row.document_id === document.id);
+    const people = recipients.map(person => {
+      const checked = existing.some(row => row.user_id === person.id);
+      return `<label><input type="checkbox" name="managePeople" value="${escapeHtml(person.id)}" ${checked ? "checked" : ""}> ${escapeHtml(`${person.first_name || ""} ${person.last_name || ""}`.trim() || person.staff_id || "Staff member")}</label>`;
+    }).join("");
+    const dept = departments.map(item => {
+      const checked = existing.some(row => String(row.department_id) === String(item.id));
+      return `<label><input type="checkbox" name="manageDepartments" value="${escapeHtml(item.id)}" ${checked ? "checked" : ""}> ${escapeHtml(item.name)}</label>`;
+    }).join("");
+    const role = ["admin", "hr", "manager", "ceo", "staff", "intern"].map(value => {
+      const checked = existing.some(row => String(row.role || "").toLowerCase() === value);
+      return `<label><input type="checkbox" name="manageRoles" value="${escapeHtml(value)}" ${checked ? "checked" : ""}> ${escapeHtml(value === "ceo" ? "CEO" : value.charAt(0).toUpperCase() + value.slice(1))}</label>`;
+    }).join("");
+    return `<div class="selected-document-audience" data-recipient-manager>
+      <div><strong>People</strong><div class="document-audience-checks">${people}</div></div>
+      <div><strong>Departments</strong><div class="document-audience-checks">${dept}</div></div>
+      <div><strong>Roles</strong><div class="document-audience-checks">${role}</div></div>
+      <button type="button" class="btn btn-primary" data-save-recipients="${escapeHtml(document.id)}">Save audience</button>
+      <button type="button" class="btn btn-secondary" data-cancel-recipients>Cancel</button>
+    </div>`;
+  }
+
   function renderDocuments() {
     const list = document.getElementById("adminDocumentList");
     if (!list) return;
@@ -139,13 +180,24 @@
       const submit = form.querySelector('[type="submit"]');
       const audiences = [...form.querySelectorAll('[name="audience"]:checked')].map(input => input.value);
       if (!audiences.length) return alert("Select at least one document audience.");
+      const allowedPublicAudiences = ["admin_only", "all_staff", "all_interns"];
+      if (audiences.length !== 1) return alert("Choose one public audience or use Selected audience.");
+      if (!["admin_only", "all_staff", "all_interns", "selected"].includes(audiences[0])) return alert("Invalid document audience.");
       const selectedPeople = [...form.querySelectorAll('[name="selectedPeople"]:checked')].map(input => input.value);
       const selectedDepartments = [...form.querySelectorAll('[name="selectedDepartments"]:checked')].map(input => input.value);
       const selectedRoles = [...form.querySelectorAll('[name="selectedRoles"]:checked')].map(input => input.value);
+      let documentAudience = audiences[0];
+      let recipientUserIds = [];
+      if (documentAudience === "selected") {
+        recipientUserIds = resolveSelectedUserIds(selectedPeople, selectedDepartments, selectedRoles);
+        if (!recipientUserIds.length) return alert("Select at least one active staff member, department or role.");
+      } else if (!allowedPublicAudiences.includes(documentAudience)) {
+        return alert("Invalid public document audience.");
+      }
       const approvalSelect = form.elements.approval_status;
       const finalStatus = approvalSelect ? approvalSelect.value : "draft";
-      const isApproved = finalStatus === "approved";
-      const isPublished = Boolean(form.elements.is_published?.checked);
+      const isApproved = ["approved", "published"].includes(finalStatus);
+      const isPublished = finalStatus === "published";
 
       if (submit) { submit.disabled = true; submit.textContent = `Uploading ${files.length} file${files.length === 1 ? "" : "s"}…`; }
       const created = [];
@@ -160,34 +212,34 @@
             contentType: file.type || "application/octet-stream"
           });
           if (upload.error) throw new Error(`Could not upload ${file.name}: ${upload.error.message}`);
+          const uploadedPath = upload.data?.path || path;
 
           const { data: document, error } = await window.supabaseClient.from("company_documents").insert({
             title: files.length === 1 ? form.title.value.trim() : `${form.title.value.trim()} - ${file.name}`,
             description: form.description.value.trim(),
             category: form.category.value,
-            audience: audiences.join(","),
+            audience: documentAudience,
             status: finalStatus,
             is_approved: isApproved,
             is_published: isPublished,
             approval_status: finalStatus,
+            original_filename: file.name,
             file_name: file.name,
             mime_type: file.type || "application/octet-stream",
-            storage_path: path,
+            storage_path: uploadedPath,
             uploaded_by: user.id,
             created_by: user.id,
             created_at: new Date().toISOString()
           }).select("id").single();
 
-          if (error || !document) throw new Error(error?.message || `Could not save metadata for ${file.name}.`);
-          created.push({ id: document.id, path });
+          if (error || !document) {
+            await window.supabaseClient.storage.from("vsas-documents").remove([uploadedPath]);
+            throw new Error(error?.message || `Could not save metadata for ${file.name}.`);
+          }
+          created.push({ id: document.id, path: uploadedPath });
 
-          const recipientRows = [
-            ...selectedPeople.map(id => ({ document_id: document.id, user_id: id })),
-            ...selectedDepartments.map(id => ({ document_id: document.id, department_id: id })),
-            ...selectedRoles.map(role => ({ document_id: document.id, role }))
-          ];
-          const uniqueRows = [...new Map(recipientRows.map(row => [JSON.stringify(row), row])).values()];
-          if (uniqueRows.length) {
+          if (documentAudience === "selected") {
+            const uniqueRows = [...new Set(recipientUserIds)].map(id => ({ document_id: document.id, user_id: id }));
             const recipientInsert = await window.supabaseClient.from("company_document_recipients").insert(uniqueRows);
             if (recipientInsert.error) throw new Error(`Could not register recipients for ${file.name}: ${recipientInsert.error.message}`);
           }
@@ -209,6 +261,109 @@
     });
 
     document.addEventListener("click", async event => {
+      const cancelRecipients = event.target.closest("[data-cancel-recipients]");
+      if (cancelRecipients) {
+        managedDocumentId = null;
+        renderDocuments();
+        return;
+      }
+
+      const manageRecipients = event.target.closest("[data-manage-recipients]");
+      if (manageRecipients) {
+        managedDocumentId = manageRecipients.dataset.manageRecipients;
+        renderDocuments();
+        return;
+      }
+
+      const saveRecipients = event.target.closest("[data-save-recipients]");
+      if (saveRecipients) {
+        const documentId = saveRecipients.dataset.saveRecipients;
+        const manager = saveRecipients.closest("[data-recipient-manager]");
+        const personIds = [...manager.querySelectorAll('[name="managePeople"]:checked')].map(input => input.value);
+        const departmentIds = [...manager.querySelectorAll('[name="manageDepartments"]:checked')].map(input => input.value);
+        const roleNames = [...manager.querySelectorAll('[name="manageRoles"]:checked')].map(input => input.value);
+        const userIds = resolveSelectedUserIds(personIds, departmentIds, roleNames);
+        if (!userIds.length) return alert("Select at least one active staff member, department or role.");
+        saveRecipients.disabled = true;
+        try {
+          const removeResult = await window.supabaseClient.from("company_document_recipients").delete().eq("document_id", documentId);
+          if (removeResult.error) throw removeResult.error;
+          const rows = [...new Set(userIds)].map(userId => ({ document_id: documentId, user_id: userId }));
+          const insertResult = await window.supabaseClient.from("company_document_recipients").insert(rows);
+          if (insertResult.error) throw insertResult.error;
+          const record = documents.find(item => item.id === documentId);
+          if (record) {
+            await window.supabaseClient.from("company_documents").update({ audience: "selected" }).eq("id", documentId);
+          }
+          managedDocumentId = null;
+          await Promise.all([loadRecipients(), loadDocuments()]);
+          alert("Document audience updated.");
+        } catch (error) {
+          alert(window.VSASSecurity?.safeError(error, "Could not update the document audience.") || error.message);
+        } finally {
+          saveRecipients.disabled = false;
+        }
+        return;
+      }
+
+      const statusButton = event.target.closest("[data-status-document]");
+      if (statusButton) {
+        const documentId = statusButton.dataset.statusDocument;
+        const target = statusButton.dataset.status;
+        const record = documents.find(item => item.id === documentId);
+        if (!record) return alert("Document record is missing.");
+        let patch;
+        if (target === "approved") patch = { status: "approved", approval_status: "approved", is_approved: true, is_published: false };
+        else if (target === "published") patch = { status: "published", approval_status: "published", is_approved: true, is_published: true };
+        else if (target === "rejected") patch = { status: "rejected", approval_status: "rejected", is_approved: false, is_published: false };
+        else return;
+        statusButton.disabled = true;
+        const { error } = await window.supabaseClient.from("company_documents").update(patch).eq("id", documentId);
+        statusButton.disabled = false;
+        if (error) return alert(window.VSASSecurity?.safeError(error, "Could not update document status.") || error.message);
+        await loadDocuments();
+        return;
+      }
+
+      const preview = event.target.closest("[data-preview-document]");
+      if (preview) {
+        const record = documents.find(item => item.id === preview.dataset.previewDocument);
+        if (!record) return alert("Document record is missing.");
+        const path = first(record, ["storage_path", "file_path", "path"]);
+        if (!path) return alert("This document has no accessible file.");
+        const { data, error } = await window.supabaseClient.storage.from("vsas-documents").createSignedUrl(path, 600);
+        if (error || !data?.signedUrl) return alert(window.VSASSecurity?.safeError(error || new Error("Could not create preview URL."), "Could not preview this document.") || "Could not preview this document.");
+        window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+        return;
+      }
+
+      const download = event.target.closest("[data-download-document]");
+      if (download) {
+        const record = documents.find(item => item.id === download.dataset.downloadDocument);
+        if (!record) return alert("Document record is missing.");
+        const path = first(record, ["storage_path", "file_path", "path"]);
+        const name = first(record, ["original_filename", "file_name", "filename", "name"], "document");
+        if (!path) return alert("This document has no accessible file.");
+        const { data, error } = await window.supabaseClient.storage.from("vsas-documents").createSignedUrl(path, 600);
+        if (error || !data?.signedUrl) return alert(window.VSASSecurity?.safeError(error || new Error("Could not create download URL."), "Could not download this document.") || "Could not download this document.");
+        try {
+          const response = await fetch(data.signedUrl, { credentials: "omit" });
+          if (!response.ok) throw new Error("The file could not be downloaded.");
+          const blob = await response.blob();
+          const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = objectUrl;
+          link.download = name;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        } catch (downloadError) {
+          alert(window.VSASSecurity?.safeError(downloadError, "Could not download this document.") || downloadError.message);
+        }
+        return;
+      }
+
       const remove = event.target.closest("[data-delete-document]");
       if (!remove || !canManage()) return;
       const record = documents.find(item => item.id === remove.dataset.deleteDocument);
@@ -223,6 +378,8 @@
   }
 
   async function init() {
+    if (initialized) return;
+    initialized = true;
     const auth = await window.VSASAuth.requireAuth();
     if (!auth) return;
     user = auth.user;
@@ -237,7 +394,7 @@
     selectTab(window.location.hash === "#documents" ? "documentManagementPanel" : "staffRecordsPanel");
     channel = window.supabaseClient.channel("admin-document-management")
       .on("postgres_changes", { event: "*", schema: "public", table: "company_documents" }, () => loadDocuments().catch(console.error))
-      .on("postgres_changes", { event: "*", schema: "public", table: "company_document_recipients" }, () => loadDocuments().catch(console.error))
+      .on("postgres_changes", { event: "*", schema: "public", table: "company_document_recipients" }, () => Promise.all([loadRecipients(), loadDocuments()]).catch(console.error))
       .subscribe();
   }
 

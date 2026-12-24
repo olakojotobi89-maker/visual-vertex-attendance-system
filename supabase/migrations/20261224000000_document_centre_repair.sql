@@ -395,7 +395,7 @@ begin
   then
     return true;
   end if;
-  if 'admin' = any(audiences)
+  if 'admin_only' = any(audiences)
      and lower(coalesce(current_profile.role, '')) in ('admin', 'hr', 'manager', 'ceo')
   then
     return true;

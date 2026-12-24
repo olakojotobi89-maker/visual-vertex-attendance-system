@@ -14,20 +14,9 @@
     return fallback;
   }
   function isApproved(document) {
-    const status = String(document.status || "").trim().toLowerCase();
-    const legacyStatus = String(document.apapproval_status || document.approval_status || "").trim().toLowerCase();
-    const effectiveStatus = status || legacyStatus;
-    const approved = ["approved", "published"].includes(effectiveStatus) ||
-      (status === "" && document.is_approved === true) ||
-      document.approved === true;
-    const published = effectiveStatus === "published" ||
-      (effectiveStatus === "approved" &&
-        (document.is_published === undefined || document.is_published === null
-          ? true
-          : document.is_published === true)) ||
-      (effectiveStatus === "" &&
-        document.is_published === true);
-    return approved && published;
+    const status = String(document.status || document.approval_status || "").trim().toLowerCase();
+    if (["draft", "pending", "pending approval", "rejected", "unpublished"].includes(status)) return false;
+    return document.is_approved === true && document.is_published === true;
   }
 
   async function fetchAll(table, select) {
@@ -55,12 +44,10 @@
 
       documents = data.filter(document => {
         if (!isApproved(document)) return false;
-        const audiences = first(document, ["audience", "audiences", "target_audience"], "");
-        const audienceList = Array.isArray(audiences) ? audiences : String(audiences || "").split(",");
-        const normalized = audienceList.map(value => String(value).trim().toLowerCase()).filter(Boolean);
-        if (normalized.includes("all") || normalized.includes("all_staff")) return true;
-        if (normalized.includes("all_interns") && role === "intern") return true;
-        if (normalized.includes("admin") && ["admin", "hr", "manager", "ceo"].includes(role)) return true;
+        const audience = String(first(document, ["audience", "audiences", "target_audience"], "")).trim().toLowerCase();
+        if (audience === "all_staff") return true;
+        if (audience === "all_interns" && role === "intern") return true;
+        if (audience === "admin_only" && ["admin", "hr", "manager", "ceo"].includes(role)) return true;
         return recipientRows.some(row => row.document_id === document.id && (
           (row.user_id && row.user_id === user.id) ||
           (row.department_id && departmentId && String(row.department_id) === departmentId) ||

@@ -7,6 +7,9 @@
   let recipients = [];
   let departments = [];
   let channel = null;
+  let initialized = false;
+  let assignments = [];
+  let managedDocumentId = null;
 
   function canManage() {
     return ["admin", "hr", "manager", "ceo"].includes(String(profile?.role || "").toLowerCase());
@@ -56,13 +59,19 @@
   }
 
   async function loadRecipients() {
-    const profileResult = await window.supabaseClient.from("profiles").select("id, staff_id, first_name, last_name, department, department_id, role").order("first_name");
+    const profileResult = await window.supabaseClient.from("profiles").select("id, staff_id, first_name, last_name, department, department_id, role, is_active").order("first_name");
     if (profileResult.error) throw profileResult.error;
-    recipients = profileResult.data || [];
+    recipients = (profileResult.data || []).filter(person => person.is_active !== false);
 
     const departmentResult = await window.supabaseClient.from("departments").select("id, name").order("name");
     if (departmentResult.error) throw departmentResult.error;
     departments = departmentResult.data || [];
+
+    const assignmentResult = await window.supabaseClient
+      .from("company_document_recipients")
+      .select("document_id,user_id,department_id,role");
+    if (assignmentResult.error) throw assignmentResult.error;
+    assignments = assignmentResult.data || [];
     renderRecipientSelectors();
   }
 
@@ -92,8 +101,19 @@
       `${first(document, ["title", "name"])} ${first(document, ["description"])} ${first(document, ["category"])}`.toLowerCase().includes(search));
     list.innerHTML = filtered.length ? filtered.map(document => `
       <article class="admin-document-row"><div><h3>${escapeHtml(first(document, ["title", "name"]))}</h3><p>${escapeHtml(first(document, ["description"]))}</p>
-      <p>${escapeHtml(first(document, ["category"], "Document"))} · ${escapeHtml(first(document, ["file_name", "filename", "name"], "File"))} · ${escapeHtml(first(document, ["status"], "Draft"))}</p></div>
-      <div class="admin-document-actions"><button type="button" class="btn btn-secondary" data-delete-document="${escapeHtml(document.id)}">Delete</button></div></article>`).join("") :
+      <p>${escapeHtml(first(document, ["category"], "Document"))} · ${escapeHtml(first(document, ["original_filename", "file_name", "filename", "name"], "File"))} · ${escapeHtml(first(document, ["status"], "Draft"))}</p></div>
+      <div class="admin-document-actions">
+        <button type="button" class="btn btn-secondary" data-preview-document="${escapeHtml(document.id)}">Preview</button>
+        <button type="button" class="btn btn-secondary" data-download-document="${escapeHtml(document.id)}">Download</button>
+        ${document.is_approved !== true ? `<button type="button" class="btn btn-secondary" data-status-document="${escapeHtml(document.id)}" data-status="approved">Approve</button>` : ""}
+        ${document.is_approved === true && document.is_published !== true ? `<button type="button" class="btn btn-primary" data-status-document="${escapeHtml(document.id)}" data-status="published">Publish</button>` : ""}
+        ${document.is_published === true ? `<button type="button" class="btn btn-secondary" data-status-document="${escapeHtml(document.id)}" data-status="approved">Unpublish</button>` : ""}
+        <button type="button" class="btn btn-secondary" data-status-document="${escapeHtml(document.id)}" data-status="rejected">Reject</button>
+        <button type="button" class="btn btn-secondary" data-manage-recipients="${escapeHtml(document.id)}">Manage audience</button>
+        <button type="button" class="btn btn-secondary" data-delete-document="${escapeHtml(document.id)}">Delete</button>
+      </div>
+      ${managedDocumentId === document.id ? renderRecipientManager(document) : ""}
+      </article>`).join("") :
       `<div class="table-state" style="display:block"><h3>No documents found</h3><p>Upload a document or adjust the search filter.</p></div>`;
   }
 

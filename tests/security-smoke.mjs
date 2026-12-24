@@ -13,6 +13,10 @@ const manage = fs.readFileSync(path.join(root, "supabase/functions/manage-vsas/i
 const hardening = fs.readFileSync(path.join(root, "supabase/migrations/20260906000000_security_hardening.sql"), "utf8");
 const platform = fs.readFileSync(path.join(root, "supabase/migrations/20260824000000_secure_vsas_platform.sql"), "utf8");
 const createStaff = fs.readFileSync(path.join(root, "supabase/functions/create-staff/index.ts"), "utf8");
+const documentMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261224000000_document_centre_repair.sql"), "utf8");
+const documentAdmin = fs.readFileSync(path.join(root, "js/staff-document-management.js"), "utf8");
+const documentCentre = fs.readFileSync(path.join(root, "js/document-center.js"), "utf8");
+const staffManagement = fs.readFileSync(path.join(root, "staff-management.html"), "utf8");
 
 assert.match(migration, /drop policy if exists "Service role can insert profiles"/);
 assert.match(migration, /Profiles: own contact update only/);
@@ -30,6 +34,22 @@ assert.match(platform, /department_id uuid/);
 assert.match(hardening, /Only the current attendance date is available/);
 assert.match(hardening, /completed attendance record cannot be reopened/);
 assert.doesNotMatch(createStaff, /Temporary password<\/td>/i);
+assert.match(documentMigration, /vsas-documents/);
+assert.match(documentMigration, /public = false/);
+assert.match(documentMigration, /can_view_company_document/);
+assert.match(documentMigration, /Company documents: visible read/);
+assert.doesNotMatch(documentMigration, /delete\s+from\s+public\.company_document_recipients/i);
+assert.doesNotMatch(documentMigration, /department_id\s+uuid/i);
+assert.match(documentMigration, /department_id bigint/i);
+assert.match(documentMigration, /original_filename is authoritative/i);
+assert.doesNotMatch(documentMigration, /when lower\(status\).*then 'approved'/i);
+assert.match(documentMigration, /Non-approved statuses are authoritative/i);
+assert.match(documentMigration, /Required production Storage bucket vsas-documents does not exist/i);
+assert.match(documentMigration, /Potentially bucket-wide storage\.objects policy/i);
+assert.match(staffManagement, /name="file" type="file" multiple/);
+assert.match(documentAdmin, /company_document_recipients.*insert/s);
+assert.match(documentCentre, /createSignedUrl\(path, 600\)/);
+assert.match(documentCentre, /range\(from, from \+ pageSize - 1\)/);
 
 const safeProtocols = ["https://example.com", "http://localhost:4173"];
 const unsafeProtocols = ["javascript:alert(1)", "data:text/html,<script>", "file:///etc/passwd"];

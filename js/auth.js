@@ -189,7 +189,7 @@ async function getProfile(userId) {
 
   const { data, error } = await window.supabaseClient
     .from("profiles")
-    .select("id, staff_id, first_name, last_name, email, department, position, role, is_active, avatar_url")
+    .select("id, staff_id, first_name, last_name, email, department, department_id, position, role, is_active, avatar_url")
     .eq("id", userId)
     .single();
 

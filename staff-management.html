@@ -353,7 +353,9 @@
                     <div><strong>Roles / groups</strong><div id="selectedRoleAudience" class="document-audience-checks"></div></div>
                   </div>
                 </fieldset>
-                <label class="document-management-wide">File<input name="file" type="file" required></label>
+                <label>Approval status<select name="approval_status" required><option value="draft">Draft</option><option value="pending">Pending approval</option><option value="approved">Approved</option></select></label>
+                <label><input type="checkbox" name="is_published" checked> Published</label>
+                <label class="document-management-wide">Files<input name="file" type="file" multiple required accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,.csv,.png,.jpg,.jpeg"></label>
               </div>
               <button type="submit" class="btn-add-staff">Upload document</button>
             </form>

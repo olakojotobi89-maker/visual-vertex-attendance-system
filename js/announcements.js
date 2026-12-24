@@ -56,26 +56,37 @@
 
     try {
       const { data, error } = await window.supabaseClient
-        .from("announcements")
-        .select("title, content, category, published_at")
+        .from("vsas_company_posts")
+        .select("*")
         .eq("is_published", true)
         .order("published_at", { ascending: false });
 
       if (error) throw error;
 
-      if (data.length === 0) {
+      const visible = (data || []).filter(post => {
+        const audiences = post.audience || post.audiences || post.target_audience;
+        if (!audiences || audiences === "all" || audiences === "all_staff") return true;
+        if (Array.isArray(audiences)) {
+          if (audiences.includes("all") || audiences.includes("all_staff")) return true;
+          if (audiences.includes("all_interns") && currentProfile.role === "intern") return true;
+          return audiences.includes(currentProfile.department) || audiences.includes(currentUser.id);
+        }
+        return audiences === "all_interns" ? currentProfile.role === "intern" : audiences === currentProfile.department;
+      });
+
+      if (visible.length === 0) {
         els.announcementsList.innerHTML = `<div class="announcement-card"><p style="text-align: center; color: var(--muted);">No announcements at this time.</p></div>`;
         return;
       }
 
-      els.announcementsList.innerHTML = data.map(announcement => `
+      els.announcementsList.innerHTML = visible.map(announcement => `
         <article class="announcement-card">
           <header class="announcement-header">
-            <h2 class="announcement-title">${escapeHtml(announcement.title)}</h2>
-            <p class="announcement-meta">${formatRelativeTime(new Date(announcement.published_at))}</p>
+            <h2 class="announcement-title">${announcement.is_pinned || announcement.pinned ? "📌 " : ""}${escapeHtml(announcement.title)}</h2>
+            <p class="announcement-meta">${escapeHtml(announcement.category || "")}${announcement.published_at ? " · " + formatRelativeTime(new Date(announcement.published_at)) : ""}</p>
           </header>
           <div class="announcement-content">
-            <p>${escapeHtml(announcement.content)}</p>
+            <p>${escapeHtml(announcement.content || announcement.body || announcement.message)}</p>
           </div>
         </article>
       `).join("");
@@ -105,15 +116,18 @@
       form.hidden = false;
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        const { error } = await window.supabaseClient.functions.invoke("manage-vsas", {
-          body: {
-            action: "announcement_save",
-            title: document.getElementById("announcementTitle").value,
-            category: document.getElementById("announcementCategory").value,
-            content: document.getElementById("announcementContent").value,
-            is_published: document.getElementById("announcementPublish").checked,
-          },
+        const submit = form.querySelector('[type="submit"]');
+        if (submit) submit.disabled = true;
+        const { error } = await window.supabaseClient.from("vsas_company_posts").insert({
+          title: document.getElementById("announcementTitle").value.trim(),
+          category: document.getElementById("announcementCategory").value.trim() || null,
+          content: document.getElementById("announcementContent").value.trim(),
+          is_published: document.getElementById("announcementPublish").checked,
+          published_at: document.getElementById("announcementPublish").checked ? new Date().toISOString() : null,
+          created_by: currentUser.id,
+          audience: "all_staff"
         });
+        if (submit) submit.disabled = false;
         if (error) { alert(error.message || "Could not save announcement."); return; }
         form.reset();
         loadAnnouncements();
@@ -123,6 +137,10 @@
     if (els.logoutLink) {
       els.logoutLink.addEventListener("click", (e) => { e.preventDefault(); window.VSASAuth.logout(); });
     }
-    loadAnnouncements();
+    await loadAnnouncements();
+    const channel = window.supabaseClient.channel("company-announcements").on("postgres_changes", {
+      event: "*", schema: "public", table: "vsas_company_posts"
+    }, () => loadAnnouncements()).subscribe();
+    window.addEventListener("beforeunload", () => window.supabaseClient.removeChannel(channel));
   });
 })();

@@ -173,9 +173,12 @@
       event.preventDefault();
       if (!canManage()) return;
       const form = event.target;
-      const files = [...(form.file?.files || [])];
+      const fileInput = form.elements.namedItem("file");
+      const files = [...(fileInput?.files || [])];
       if (!files.length) return alert("Select at least one file.");
-      if (files.some(file => file.size > 25 * 1024 * 1024)) return alert("One or more selected files exceed the 25 MB limit.");
+      if (files.some(file => !(typeof file.name === "string" && file.name.trim()) || file.size > 25 * 1024 * 1024)) {
+        return alert("One or more selected files have a missing filename or exceed the 25 MB limit.");
+      }
 
       const submit = form.querySelector('[type="submit"]');
       const audiences = [...form.querySelectorAll('[name="audience"]:checked')].map(input => input.value);
@@ -203,7 +206,11 @@
       const created = [];
       try {
         for (const file of files) {
-          const safeName = file.name.replace(/[^a-zA-Z0-9_.-]/g, "_");
+          const originalFilename = file.name;
+          if (typeof originalFilename !== "string" || !originalFilename.trim()) {
+            throw new Error("The selected file does not have a valid original filename.");
+          }
+          const safeName = originalFilename.replace(/[^a-zA-Z0-9_.-]/g, "_");
           const uniqueId = window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
           const path = `${user.id}/${uniqueId}-${safeName}`;
           const upload = await window.supabaseClient.storage.from("vsas-documents").upload(path, file, {
@@ -211,11 +218,11 @@
             upsert: false,
             contentType: file.type || "application/octet-stream"
           });
-          if (upload.error) throw new Error(`Could not upload ${file.name}: ${upload.error.message}`);
+          if (upload.error) throw new Error(`Could not upload ${originalFilename}: ${upload.error.message}`);
           const uploadedPath = upload.data?.path || path;
 
-          const { data: document, error } = await window.supabaseClient.from("company_documents").insert({
-            title: files.length === 1 ? form.title.value.trim() : `${form.title.value.trim()} - ${file.name}`,
+          const metadata = {
+            title: files.length === 1 ? form.title.value.trim() : `${form.title.value.trim()} - ${originalFilename}`,
             description: form.description.value.trim(),
             category: form.category.value,
             audience: documentAudience,
@@ -223,14 +230,29 @@
             is_approved: isApproved,
             is_published: isPublished,
             approval_status: finalStatus,
-            original_filename: file.name,
-            file_name: file.name,
+            original_filename: originalFilename,
+            file_name: originalFilename,
             mime_type: file.type || "application/octet-stream",
             storage_path: uploadedPath,
             uploaded_by: user.id,
             created_by: user.id,
             created_at: new Date().toISOString()
-          }).select("id").single();
+          };
+
+          if (typeof metadata.original_filename !== "string" || !metadata.original_filename.trim()) {
+            await window.supabaseClient.storage.from("vsas-documents").remove([uploadedPath]);
+            throw new Error("Could not verify original_filename before saving document metadata.");
+          }
+          if (metadata.file_name !== metadata.original_filename) {
+            await window.supabaseClient.storage.from("vsas-documents").remove([uploadedPath]);
+            throw new Error("Document filename fields do not match.");
+          }
+
+          const { data: document, error } = await window.supabaseClient
+            .from("company_documents")
+            .insert(metadata)
+            .select("id")
+            .single();
 
           if (error || !document) {
             await window.supabaseClient.storage.from("vsas-documents").remove([uploadedPath]);

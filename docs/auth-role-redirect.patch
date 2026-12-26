@@ -1,0 +1,6 @@
+Add these properties inside the existing ROLE_REDIRECTS object in js/auth.js:
+
+  coo: "staff-management.html",
+  cbo: "staff-management.html",
+
+Keep all existing role mappings unchanged.

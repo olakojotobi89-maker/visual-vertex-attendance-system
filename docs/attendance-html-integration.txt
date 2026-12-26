@@ -1,0 +1,15 @@
+1) In attendance.html <head>, add this stylesheet near the other CSS links:
+
+<link id="vsas-dwa-style" rel="stylesheet" href="css/daily-work-audit.css" />
+
+2) At the bottom of attendance.html, load the new module before js/attendance.js:
+
+<script src="js/daily-work-audit.js"></script>
+<script src="js/attendance.js"></script>
+
+Keep all the existing script tags and their order otherwise unchanged. If js/attendance.js is already included, do not add a second copy; insert the daily-work-audit.js line immediately before it.
+
+3) Management review page:
+- Copy daily-work-audits.html into the project root.
+- Copy js/daily-work-audit-review.js into the existing js/ folder.
+- Add a link to daily-work-audits.html in the existing management navigation where you want authorized management to access audit submissions. Do not alter or replace the current staff-management page.

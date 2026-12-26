@@ -19,7 +19,7 @@ import {
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-const managers = new Set(['admin', 'hr', 'manager', 'ceo']);
+const managers = new Set(['admin', 'hr']);
 
 // Same role vocabulary enforced by create-staff.
 const VALID_ROLES = ['admin', 'hr', 'manager', 'ceo', 'staff'] as const;
@@ -32,8 +32,16 @@ async function caller(req: Request) {
   const { data } = await client.auth.getUser(token);
   if (!data.user) return null;
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: profile } = await admin.from('profiles').select('id, role').eq('id', data.user.id).maybeSingle();
-  return profile && managers.has(String(profile.role).toLowerCase()) ? { user: data.user, role: String(profile.role).toLowerCase(), admin } : null;
+  const { data: profile } = await admin
+    .from('profiles')
+    .select('id, role, is_active')
+    .eq('id', data.user.id)
+    .maybeSingle();
+  return profile
+    && profile.is_active !== false
+    && managers.has(String(profile.role).toLowerCase())
+    ? { user: data.user, role: String(profile.role).toLowerCase(), admin }
+    : null;
 }
 
 async function log(admin: ReturnType<typeof createClient>, actor: string, action: string, entity: string, id?: string, metadata: Record<string, unknown> = {}) {
@@ -52,7 +60,7 @@ Deno.serve(async (req: Request) => {
 
   const auth = await caller(req);
   if (!auth) return errorResponse(403, 'You are not authorized to perform this operation.');
-  const limit = rateLimit(clientKey(req, auth.user.id), 30);
+  const limit = await rateLimit(auth.admin, clientKey(req, auth.user.id), 30);
   if (!limit.allowed) return new Response(JSON.stringify({ error: 'Too many requests. Please try again shortly.' }), { status: 429, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Retry-After': String(limit.retryAfter) } });
 
   // Strict JSON body reading: enforces a max size, rejects malformed/empty
@@ -165,6 +173,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === 'department_save') {
+    if (auth.role !== 'admin') return errorResponse(403, 'Only administrators can manage departments.');
     const ALLOWED_FIELDS = ['action', 'id', 'name', 'description'] as const;
     const allowlist = checkAllowlist(body, ALLOWED_FIELDS);
     if (!allowlist.ok) {
@@ -191,6 +200,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === 'notification_publish') {
+    if (auth.role !== 'admin') return errorResponse(403, 'Only administrators can publish notifications.');
     const ALLOWED_FIELDS = ['action', 'title', 'body', 'category', 'target_type', 'department_id', 'user_ids'] as const;
     const allowlist = checkAllowlist(body, ALLOWED_FIELDS);
     if (!allowlist.ok) {
@@ -253,6 +263,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === 'announcement_save') {
+    if (auth.role !== 'admin') return errorResponse(403, 'Only administrators can publish announcements.');
     const ALLOWED_FIELDS = ['action', 'id', 'title', 'content', 'category', 'is_published'] as const;
     const allowlist = checkAllowlist(body, ALLOWED_FIELDS);
     if (!allowlist.ok) {

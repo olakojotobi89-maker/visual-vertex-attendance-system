@@ -175,16 +175,32 @@
         if (error) throw error;
       } else {
         if (!todayRecord?.id) throw new Error("No check-in found for today yet.");
-        const { error } = await window.supabaseClient.from("attendance").update({ check_out: nowIso }).eq("id", todayRecord.id);
-        if (error) throw error;
+        if (!window.VSASDailyWorkAudit) throw new Error("The daily work audit could not be loaded. Please refresh and try again.");
+        const submitted = await window.VSASDailyWorkAudit.completeCheckout({
+          user: currentUser,
+          profile: currentProfile,
+          attendanceId: todayRecord.id,
+          attendanceDate: todayRecord.attendance_date || toDateString(new Date())
+        });
+        if (!submitted) {
+          await loadTodayRecord();
+          return;
+        }
       }
 
       await loadTodayRecord();
       renderAttendanceState();
       await Promise.all([loadAttendanceHistory(), loadOverviewStats()]);
+      if (action === "check-out") {
+        window.setTimeout(() => {
+          if (window.VSASDailyWorkAudit?.showSuccessToast) {
+            window.VSASDailyWorkAudit.showSuccessToast("Daily work audit submitted and checkout completed successfully.");
+          }
+        }, 100);
+      }
     } catch (err) {
       console.error("[VSAS] Attendance action failed:", err);
-      alert(err.message || "Something went wrong. Please try again.");
+      alert("The attendance action could not be completed. Please try again.");
       await loadTodayRecord();
     } finally {
       isSubmitting = false;

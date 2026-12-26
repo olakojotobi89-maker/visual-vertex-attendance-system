@@ -1,0 +1,25 @@
+Find this existing block inside handleAttendanceAction() in js/attendance.js:
+
+      } else {
+        if (!todayRecord?.id) throw new Error("No check-in found for today yet.");
+        const { error } = await window.supabaseClient.from("attendance").update({ check_out: nowIso }).eq("id", todayRecord.id);
+        if (error) throw error;
+      }
+
+Replace it with:
+
+      } else {
+        if (!todayRecord?.id) throw new Error("No check-in found for today yet.");
+        if (!window.VSASDailyWorkAudit || typeof window.VSASDailyWorkAudit.completeCheckout !== "function") {
+          throw new Error("Daily Work Audit could not load. Please refresh the page or contact an administrator.");
+        }
+        const completed = await window.VSASDailyWorkAudit.completeCheckout({
+          user: currentUser,
+          profile: currentProfile,
+          attendanceId: todayRecord.id,
+          attendanceDate: toDateString(new Date())
+        });
+        if (!completed) return; // Staff closed the audit; remain checked in.
+      }
+
+Do not change the surrounding try/catch/finally, check-in upsert, history, PDF export or statistics code.

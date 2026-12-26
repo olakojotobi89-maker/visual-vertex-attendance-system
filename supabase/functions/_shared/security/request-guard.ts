@@ -1,10 +1,6 @@
 // Shared request guards for VSAS Edge Functions.
 // These controls complement Supabase Auth and database RLS; they are not a replacement.
 
-const requestBuckets = new Map<string, { count: number; resetAt: number }>();
-const WINDOW_MS = 60_000;
-const MAX_KEYS = 10_000;
-
 export function requestOriginAllowed(req: Request): boolean {
   const origin = req.headers.get("origin");
   if (!origin) return true;
@@ -22,20 +18,46 @@ export function requireJsonRequest(req: Request): { ok: true } | { ok: false; st
   return { ok: true };
 }
 
-export function rateLimit(key: string, limit: number): { allowed: boolean; retryAfter: number } {
-  const now = Date.now();
-  if (requestBuckets.size > MAX_KEYS) {
-    for (const [bucketKey, bucket] of requestBuckets) {
-      if (bucket.resetAt <= now) requestBuckets.delete(bucketKey);
-    }
+interface RateLimitClient {
+  rpc(
+    functionName: string,
+    args: Record<string, unknown>,
+  ): Promise<{ data: unknown; error: unknown }>;
+}
+
+export async function rateLimit(
+  client: RateLimitClient,
+  key: string,
+  limit: number,
+): Promise<{ allowed: boolean; retryAfter: number }> {
+  const { data, error } = await client.rpc("consume_vsas_rate_limit", {
+    p_key: key,
+    p_limit: limit,
+    p_window_seconds: 60,
+  });
+
+  if (error) {
+    // Fail closed rather than silently relying on process-local state.
+    return { allowed: false, retryAfter: 60 };
   }
-  const current = requestBuckets.get(key);
-  if (!current || current.resetAt <= now) {
-    requestBuckets.set(key, { count: 1, resetAt: now + WINDOW_MS });
-    return { allowed: true, retryAfter: 0 };
+
+  const row = Array.isArray(data) ? data[0] : null;
+  if (!row || typeof row !== "object") {
+    return { allowed: false, retryAfter: 60 };
   }
-  current.count += 1;
-  return { allowed: current.count <= limit, retryAfter: Math.ceil((current.resetAt - now) / 1000) };
+
+  const result = row as { allowed?: unknown; retry_after?: unknown };
+  if (typeof result.allowed !== "boolean") {
+    return { allowed: false, retryAfter: 60 };
+  }
+
+  return {
+    allowed: result.allowed,
+    retryAfter:
+      typeof result.retry_after === "number"
+        ? result.retry_after
+        : 60,
+  };
 }
 
 export function clientKey(req: Request, identity = "anonymous"): string {

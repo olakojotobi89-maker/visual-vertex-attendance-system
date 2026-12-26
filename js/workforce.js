@@ -13,7 +13,7 @@
   }
   function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" }[c])); }
   function slug(value) { return String(value || "").toLowerCase().replace(/\s+/g,"-"); }
-  function canManage() { return ["admin","hr","manager","ceo"].includes(String(profile?.role || "").toLowerCase()); }
+  function canManage() { return ["admin","hr","manager"].includes(String(profile?.role || "").toLowerCase()); }
   function notify(message, isError = false) { console[isError ? "error" : "log"]("[VSAS Workforce]", message); }
   function setSubmitting(form, submitting) {
     const button = form.querySelector('[type="submit"]');

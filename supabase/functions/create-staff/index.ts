@@ -195,12 +195,16 @@ async function requireAdmin(
   // Use the admin client (bypasses RLS) to reliably read the caller's role.
   const { data: profile, error: profileError } = await adminClient
     .from("profiles")
-    .select("role")
+    .select("role, is_active")
     .eq("id", callerId)
     .single();
 
   if (profileError || !profile) {
     return { ok: false, status: 403, message: "Caller profile not found." };
+  }
+
+  if (profile.is_active === false) {
+    return { ok: false, status: 403, message: "This account is deactivated." };
   }
 
   if (profile.role !== "admin") {
@@ -460,7 +464,7 @@ Deno.serve(async (req: Request) => {
   if (!authResult.ok) {
     return errorResponse(authResult.status, authResult.message);
   }
-  const limit = rateLimit(clientKey(req, authResult.userId), 10);
+  const limit = await rateLimit(adminClient, clientKey(req, authResult.userId), 10);
   if (!limit.allowed) {
     return new Response(JSON.stringify({ error: "Too many staff-creation requests. Please try again shortly." }), { status: 429, headers: { ...CORS_HEADERS, "Content-Type": "application/json", "Retry-After": String(limit.retryAfter) } });
   }

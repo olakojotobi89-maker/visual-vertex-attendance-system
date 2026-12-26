@@ -1,0 +1,48 @@
+VSAS MANAGEMENT DASHBOARD INTEGRATION
+=====================================
+
+The correct destination is the SECOND / TOP-MANAGEMENT dashboard: admin-dashboard.html.
+Do not add this link to dashboard.html (ordinary staff dashboard).
+
+1) In admin-dashboard.html, inside the existing .quick-actions-grid, add this card:
+
+<a class="quick-action-card" href="daily-work-audits.html">Daily Work Audits</a>
+
+Place it beside Staff Management, Reports, and Activity Logs. This opens the audit
+review page from the HR/CEO/COO/CBO management dashboard.
+
+2) In the inline authorization check at the bottom of admin-dashboard.html, change:
+
+['admin','hr','manager','ceo']
+
+to:
+
+['admin','hr','manager','ceo','coo','cbo']
+
+3) In js/auth.js, add these entries to ROLE_REDIRECTS:
+
+coo: "staff-management.html",
+cbo: "staff-management.html",
+
+This lets accounts whose profile role is COO or CBO enter the existing management
+area after login. Do not add a second dashboard or replace the existing dashboard UI.
+
+4) Copy daily-work-audits.html into the project root and js/daily-work-audit-review.js
+into js/. The review page now returns to admin-dashboard.html.
+
+5) The SQL migration also extends profiles_role_check and public.is_staff_manager()
+to include coo and cbo. Apply the migration before assigning those role values.
+
+ACCESS MODEL
+------------
+- Ordinary staff cannot open the review page and cannot query other staff audits.
+- admin, hr, manager, ceo, coo and cbo can review all submitted audits/evidence.
+- Evidence remains in the private vsas-work-evidence bucket; reviewers receive short-lived
+  signed URLs only after authorization.
+
+IMPORTANT
+---------
+The existing project currently permits only admin/hr/manager/ceo/staff/intern role values.
+The included migration explicitly adds coo and cbo. If your actual COO/CBO accounts are
+currently stored under manager or another existing management role, do not change their
+roles unnecessarily; they already have management access under the original policy.

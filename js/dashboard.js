@@ -264,13 +264,17 @@
         if (error) throw error;
       } else {
         if (!todayRecord?.id) throw new Error("No check-in found for today yet.");
-
-        const { error } = await window.supabaseClient
-          .from("attendance")
-          .update({ check_out: nowIso })
-          .eq("id", todayRecord.id);
-
-        if (error) throw error;
+        if (!window.VSASDailyWorkAudit) throw new Error("The daily work audit could not be loaded. Please refresh and try again.");
+        const submitted = await window.VSASDailyWorkAudit.completeCheckout({
+          user: currentUser,
+          profile: currentProfile,
+          attendanceId: todayRecord.id,
+          attendanceDate: todayRecord.attendance_date || todayDateString()
+        });
+        if (!submitted) {
+          await loadTodayRecord();
+          return;
+        }
       }
 
       // Re-fetch the real row from the database rather than trusting the
@@ -283,9 +287,16 @@
       renderAttendanceState();
       updateHoursWorked();
       await Promise.all([loadPersonalStats(), loadCompanyTodaySummary(), loadRecentActivity()]);
+      if (action === "check-out") {
+        window.setTimeout(() => {
+          if (window.VSASDailyWorkAudit?.showSuccessToast) {
+            window.VSASDailyWorkAudit.showSuccessToast("Daily work audit submitted and checkout completed successfully.");
+          }
+        }, 100);
+      }
     } catch (err) {
       console.error("[VSAS] Attendance action failed:", err);
-      alert(err.message || "Something went wrong. Please try again.");
+      alert("The attendance action could not be completed. Please try again.");
       els.actionBtn.textContent = originalLabel;
       // Re-sync with whatever the database actually has, in case the write
       // partially succeeded (e.g. the check-in landed but the follow-up

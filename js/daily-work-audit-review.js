@@ -24,7 +24,7 @@
     const list = $('dwaReviewList'); list.innerHTML = '<div class="dwa-review-empty">Loading daily work audits…</div>';
     const date = $('dwaReviewDate').value;
     let query = window.supabaseClient.from('daily_work_audits')
-      .select('id,attendance_id,staff_id,work_date,department_snapshot,position_snapshot,activity_items,daily_summary,projects_worked_on,tasks_completed,ongoing_work,blockers,next_steps,evidence_paths,submitted_at,profiles!daily_work_audits_staff_id_fkey(first_name,last_name,department,position)')
+      .select('id,attendance_id,staff_id,work_date,department_snapshot,position_snapshot,activity_items,daily_summary,ongoing_work,blockers,next_steps,evidence_paths,submitted_at,profiles!daily_work_audits_staff_id_fkey(first_name,last_name,department,position)')
       .order('submitted_at', { ascending: false }).limit(150);
     if (date) query = query.eq('work_date', date);
     const { data, error } = await query;
@@ -52,7 +52,7 @@
   async function showDetail(audit) {
     const p = audit.profiles || {}; const name = `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'Staff member';
     const content = $('dwaReviewDetailContent');
-    content.innerHTML = `<h2>${esc(name)} — Daily Work Audit</h2><p>${esc(audit.position_snapshot || p.position || 'Staff')} · ${esc(audit.department_snapshot || p.department || 'Unassigned')} · ${esc(audit.work_date)}</p><h3>Daily summary</h3><p>${esc(audit.daily_summary)}</p><h3>Projects worked on</h3><p>${esc(audit.projects_worked_on || 'Not specified')}</p><h3>Tasks completed</h3><p>${esc(audit.tasks_completed || 'Not specified')}</p><h3>Activities</h3><ol>${(audit.activity_items || []).map(item => `<li><strong>${esc(item.title)}</strong> (${esc(String(item.status || '').replace('_',' '))})<br>${esc(item.detail)}</li>`).join('')}</ol><h3>Work still in progress</h3><p>${esc(audit.ongoing_work || 'Not specified')}</p><h3>Challenges / blockers</h3><p>${esc(audit.blockers || 'Not specified')}</p><h3>Next steps</h3><p>${esc(audit.next_steps || 'Not specified')}</p><h3>Supporting evidence</h3><div class="dwa-review-evidence" id="dwaReviewEvidence">Preparing secure evidence links…</div>`;
+    content.innerHTML = `<h2>${esc(name)} — Daily Work Audit</h2><p>${esc(audit.position_snapshot || p.position || 'Staff')} · ${esc(audit.department_snapshot || p.department || 'Unassigned')} · ${esc(audit.work_date)}</p><h3>Daily summary and required information</h3><p>${esc(audit.daily_summary)}</p><h3>Activities</h3><ol>${(audit.activity_items || []).map(item => `<li><strong>${esc(item.title)}</strong> (${esc(String(item.status || '').replace('_',' '))})<br>${esc(item.detail)}</li>`).join('')}</ol><h3>Work still in progress</h3><p>${esc(audit.ongoing_work || 'Not specified')}</p><h3>Challenges / blockers</h3><p>${esc(audit.blockers || 'Not specified')}</p><h3>Next steps</h3><p>${esc(audit.next_steps || 'Not specified')}</p><h3>Supporting evidence</h3><div class="dwa-review-evidence" id="dwaReviewEvidence">Preparing secure evidence links…</div>`;
     $('dwaReviewDetail').classList.add('is-open');
     const evidence = $('dwaReviewEvidence'); evidence.innerHTML = '';
     for (const path of (audit.evidence_paths || [])) {

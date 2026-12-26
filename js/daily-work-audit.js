@@ -10,6 +10,58 @@
   const MAX_FILE_BYTES = 8 * 1024 * 1024;
   const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
   let active = false;
+  const diagnostics = [];
+
+  function auditLog(stage, operation, result, details) {
+    const payload = {
+      stage,
+      operation,
+      result,
+      ...(details || {})
+    };
+    diagnostics.push(payload);
+    console.info('[AUDIT]', payload);
+  }
+
+  function auditError(stage, operation, error, extra) {
+    console.error('[AUDIT]', {
+      stage,
+      operation,
+      result: 'failed',
+      message: error?.message || null,
+      code: error?.code || error?.error_code || null,
+      status: error?.status || error?.statusCode || null,
+      ...(extra || {})
+    });
+    diagnostics.push({
+      stage,
+      operation,
+      result: 'failed',
+      message: error?.message || null,
+      code: error?.code || error?.error_code || null,
+      status: error?.status || error?.statusCode || null,
+      ...(extra || {})
+    });
+  }
+
+  function createObjectId() {
+    if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
+      return globalThis.crypto.randomUUID();
+    }
+    if (globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      globalThis.crypto.getRandomValues(bytes);
+      bytes[6] = (bytes[6] & 0x0f) | 0x40;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+      return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+      const value = Math.random() * 16 | 0;
+      const random = char === 'x' ? value : (value & 0x3) | 0x8;
+      return random.toString(16);
+    });
+  }
 
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const todayLocal = () => {
@@ -149,9 +201,23 @@
         continue;
       }
       const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
-      const path = `${userId}/${date}/${crypto.randomUUID()}.${extension}`;
-      const { error } = await window.supabaseClient.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
-      if (error) throw new Error(`Evidence upload failed: ${error.message}`);
+      const path = `${userId}/${date}/${createObjectId()}.${extension}`;
+      auditLog('C', 'Supabase Storage upload', 'started', { bucket: BUCKET, path, mimeType: file.type, size: file.size });
+      const { data, error } = await window.supabaseClient.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+      if (error) {
+        auditError('C', 'Supabase Storage upload', error, { bucket: BUCKET, path });
+        throw error;
+      }
+      const uploadedPath = data?.path || path;
+      auditLog('C', 'Supabase Storage upload', 'success', { bucket: BUCKET, path: uploadedPath });
+      auditLog('D', 'Verify uploaded Storage object', 'started', { bucket: BUCKET, path: uploadedPath });
+      const { data: signed, error: signedError } = await window.supabaseClient.storage
+        .from(BUCKET).createSignedUrl(uploadedPath, 60);
+      if (signedError || !signed?.signedUrl) {
+        auditError('D', 'Verify uploaded Storage object', signedError || new Error('Signed URL was not created'), { bucket: BUCKET, path: uploadedPath });
+        throw signedError || new Error('Evidence verification failed');
+      }
+      auditLog('D', 'Verify uploaded Storage object', 'success', { bucket: BUCKET, path: uploadedPath });
       paths.push(path);
       uploadedEvidence?.set(key, path);
     }
@@ -168,14 +234,17 @@
       if (priorAuditError) throw new Error('We could not verify your existing audit. Please try again.');
       if (priorAudit) {
         const checkoutTime = new Date().toISOString();
+        auditLog('G', 'Retry existing-audit attendance checkout', 'started', { attendanceId, staffId: user.id, checkOut: checkoutTime });
         const { data: checkedOut, error: retryCheckoutError } = await window.supabaseClient
           .from('attendance').update({ check_out: checkoutTime })
           .eq('id', attendanceId).eq('user_id', user.id).is('check_out', null)
           .select('check_out').maybeSingle();
         active = false;
         if (retryCheckoutError || !checkedOut?.check_out) {
+          auditError('G', 'Retry existing-audit attendance checkout', retryCheckoutError || new Error('Checkout confirmation was not returned'), { attendanceId, staffId: user.id });
           throw new Error('Your audit is saved, but checkout is still pending. Please try again.');
         }
+        auditLog('G', 'Retry existing-audit attendance checkout', 'success', { attendanceId, checkOut: checkedOut.check_out });
         return true;
       }
     } catch (error) {
@@ -241,6 +310,7 @@
     return new Promise((resolve, reject) => {
       modal.querySelector('#vsasDailyWorkAuditForm').addEventListener('submit', async (event) => {
         event.preventDefault();
+        auditLog('A', 'Form validation', 'started', { attendanceId, userId: user.id });
         const submit = modal.querySelector('#vsasDwaSubmit');
         if (submit.disabled) return;
         const activities = collectActivities(modal);
@@ -248,13 +318,39 @@
         const summary = modal.querySelector('#vsasDwaSummary').value.trim();
         const projects = modal.querySelector('#vsasDwaProjects').value.trim();
         const tasks = modal.querySelector('#vsasDwaTasks').value.trim();
-        if (!activities.length || activities.some(a => !a.title || !a.status || a.detail.length < 10)) return showError(modal, 'Complete every activity entry before submitting.');
-        if (summary.length < 20) return showError(modal, 'Please provide a more detailed daily work summary (at least 20 characters).');
-        if (projects.length < 3) return showError(modal, 'Please list the projects you worked on today.');
-        if (tasks.length < 3) return showError(modal, 'Please list the tasks you completed today.');
-        if (!files.length) return showError(modal, 'At least one supporting screenshot or image is required.');
-        if (files.length > MAX_FILES) return showError(modal, `You can upload a maximum of ${MAX_FILES} evidence files.`);
-        if (files.some(f => !ALLOWED_TYPES.includes(f.type) || f.size > MAX_FILE_BYTES || f.size === 0)) return showError(modal, 'One or more files are invalid. Use JPG, PNG or WEBP images up to 8 MB each.');
+        if (!activities.length || activities.some(a => !a.title || !a.status || a.detail.length < 10)) {
+          auditError('A', 'Required activity validation', new Error('Incomplete activity entry'));
+          return showError(modal, 'Complete every activity entry before submitting.');
+        }
+        if (summary.length < 20) {
+          auditError('A', 'Daily summary validation', new Error('Summary shorter than 20 characters'));
+          return showError(modal, 'Please provide a more detailed daily work summary (at least 20 characters).');
+        }
+        if (projects.length < 3) {
+          auditError('A', 'Projects validation', new Error('Projects field incomplete'));
+          return showError(modal, 'Please list the projects you worked on today.');
+        }
+        if (tasks.length < 3) {
+          auditError('A', 'Tasks validation', new Error('Tasks field incomplete'));
+          return showError(modal, 'Please list the tasks you completed today.');
+        }
+        if (!files.length) {
+          auditError('A', 'Evidence selection validation', new Error('No actual File objects selected'));
+          return showError(modal, 'At least one supporting screenshot or image is required.');
+        }
+        if (files.length > MAX_FILES) {
+          auditError('A', 'Evidence file count validation', new Error('More than 8 files selected'));
+          return showError(modal, `You can upload a maximum of ${MAX_FILES} evidence files.`);
+        }
+        if (files.some(f => !ALLOWED_TYPES.includes(f.type) || f.size > MAX_FILE_BYTES || f.size === 0)) {
+          auditError('A', 'Evidence file type/size validation', new Error('Invalid image file'));
+          return showError(modal, 'One or more files are invalid. Use JPG, PNG or WEBP images up to 8 MB each.');
+        }
+        auditLog('A', 'Form validation', 'success', { activityCount: activities.length, evidenceCount: files.length });
+        auditLog('B', 'Retrieve selected evidence File objects', 'success', {
+          evidenceCount: files.length,
+          files: files.map(file => ({ name: file.name, type: file.type, size: file.size }))
+        });
         submit.disabled = true; submit.textContent = 'Uploading evidence & submitting…';
         modal.querySelectorAll('[data-dwa-close]').forEach(b => b.disabled = true);
         filesInput.disabled = true;
@@ -265,7 +361,10 @@
           // Reuse that immutable submission rather than creating a duplicate.
           const { data: priorAudit, error: priorAuditError } = await window.supabaseClient
             .from('daily_work_audits').select('id').eq('attendance_id', attendanceId).maybeSingle();
-          if (priorAuditError) throw new Error(priorAuditError.message || 'Could not verify an earlier audit submission.');
+          if (priorAuditError) {
+            auditError('F', 'Retrieve earlier audit', priorAuditError, { table: 'public.daily_work_audits', attendanceId });
+            throw priorAuditError;
+          }
           if (priorAudit) {
             const checkoutTime = new Date().toISOString();
             const { data: checkedOut, error: retryCheckoutError } = await window.supabaseClient.from('attendance')
@@ -275,6 +374,10 @@
             close(); resolve(true); return;
           }
           const evidencePaths = await uploadEvidence(files, user.id, date, uploadedEvidence);
+          if (!evidencePaths.length) {
+            auditError('D', 'Evidence path verification', new Error('No uploaded evidence paths returned'), { bucket: BUCKET });
+            throw new Error('No uploaded evidence paths returned');
+          }
           const payload = {
             attendance_id: attendanceId,
             staff_id: user.id,
@@ -282,25 +385,48 @@
             department_snapshot: profile?.department || null,
             position_snapshot: profile?.position || null,
             activity_items: activities,
-            daily_summary: summary,
-            projects_worked_on: projects,
-            tasks_completed: tasks,
+            daily_summary: `${summary}\n\nProjects worked on:\n${projects}\n\nTasks completed:\n${tasks}`,
             ongoing_work: modal.querySelector('#vsasDwaPending').value.trim() || null,
             blockers: modal.querySelector('#vsasDwaBlockers').value.trim() || null,
             next_steps: modal.querySelector('#vsasDwaNext').value.trim() || null,
             evidence_paths: evidencePaths,
             status: 'submitted'
           };
+          auditLog('E', 'Audit database insertion', 'started', {
+            table: 'public.daily_work_audits',
+            attendanceId,
+            staffId: user.id,
+            workDate: date,
+            evidencePathCount: evidencePaths.length
+          });
           const { data: savedAudit, error: auditError } = await window.supabaseClient
             .from('daily_work_audits').insert(payload).select('id').maybeSingle();
-          if (auditError) throw new Error('The daily work audit could not be saved. Your attendance remains checked in. Please try again.');
-          if (!savedAudit?.id) throw new Error('The audit could not be verified after submission. Please try again.');
+          if (auditError) {
+            auditError('E', 'Audit database insertion', auditError, { table: 'public.daily_work_audits', attendanceId, staffId: user.id, workDate: date });
+            throw auditError;
+          }
+          auditLog('E', 'Audit database insertion', 'success', { auditId: savedAudit?.id, table: 'public.daily_work_audits' });
+          if (!savedAudit?.id) {
+            auditError('F', 'Audit verification', new Error('Saved audit ID was not returned'), { table: 'public.daily_work_audits', attendanceId });
+            throw new Error('The audit could not be verified after submission.');
+          }
+          auditLog('F', 'Audit verification', 'success', { auditId: savedAudit.id, attendanceId, staffId: user.id });
           const checkoutTime = new Date().toISOString();
+          auditLog('G', 'Attendance checkout', 'started', { table: 'public.attendance', attendanceId, staffId: user.id, checkOut: checkoutTime });
           const { data: checkedOut, error: checkoutError } = await window.supabaseClient
             .from('attendance').update({ check_out: checkoutTime })
             .eq('id', attendanceId).eq('user_id', user.id).is('check_out', null)
             .select('check_out').maybeSingle();
-          if (checkoutError || !checkedOut?.check_out) throw new Error('Audit submitted, but checkout was not completed. Please retry checkout; do not submit another audit.');
+          if (checkoutError) {
+            auditError('G', 'Attendance checkout', checkoutError, { table: 'public.attendance', attendanceId, staffId: user.id });
+            throw checkoutError;
+          }
+          if (!checkedOut?.check_out) {
+            auditError('G', 'Attendance checkout', new Error('No updated check_out returned'), { table: 'public.attendance', attendanceId, staffId: user.id });
+            throw new Error('Checkout confirmation was not returned.');
+          }
+          auditLog('G', 'Attendance checkout', 'success', { attendanceId, checkOut: checkedOut.check_out });
+          auditLog('H', 'Checkout confirmation and dashboard refresh', 'success', { attendanceId, checkOut: checkedOut.check_out });
           close(); resolve(true);
         } catch (error) {
           console.error('[VSAS Daily Work Audit]', error);
@@ -329,5 +455,10 @@
     window.setTimeout(() => toast.remove(), 4200);
   }
 
-  window.VSASDailyWorkAudit = { completeCheckout, roleContext, showSuccessToast };
+  window.VSASDailyWorkAudit = {
+    completeCheckout,
+    roleContext,
+    showSuccessToast,
+    getDiagnostics: () => diagnostics.map(item => ({ ...item }))
+  };
 })();

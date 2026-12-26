@@ -20,6 +20,8 @@ const staffManagement = fs.readFileSync(path.join(root, "staff-management.html")
 const distributedLimits = fs.readFileSync(path.join(root, "supabase/migrations/20261225000000_distributed_security_limits.sql"), "utf8");
 const workforceRls = fs.readFileSync(path.join(root, "supabase/migrations/20261226000000_workforce_rls_security.sql"), "utf8");
 const documentStatusMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261227000000_document_status_authority.sql"), "utf8");
+const dailyWorkAudit = fs.readFileSync(path.join(root, "js/daily-work-audit.js"), "utf8");
+const dailyWorkAuditMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226000000_daily_work_audit.sql"), "utf8");
 
 assert.match(migration, /drop policy if exists "Service role can insert profiles"/);
 assert.match(migration, /Profiles: own contact update only/);
@@ -38,6 +40,14 @@ assert.match(hardening, /Only the current attendance date is available/);
 assert.match(hardening, /completed attendance record cannot be reopened/);
 assert.doesNotMatch(createStaff, /Temporary password<\/td>/i);
 assert.match(documentMigration, /vsas-documents/);
+assert.match(dailyWorkAudit, /novalidate/);
+assert.doesNotMatch(dailyWorkAudit, /type="file"[^>]*required/);
+assert.match(dailyWorkAudit, /let selectedFiles = \[\]/);
+assert.match(dailyWorkAudit, /MAX_FILES = 8/);
+assert.match(dailyWorkAudit, /MAX_FILE_BYTES = 8 \* 1024 \* 1024/);
+assert.match(dailyWorkAudit, /ALLOWED_TYPES\s*=\s*\[\s*'image\/jpeg'\s*,\s*'image\/png'\s*,\s*'image\/webp'\s*\]/);
+assert.match(dailyWorkAudit, /uploadedEvidence/);
+assert.match(dailyWorkAuditMigration, /dwa_evidence_count/);
 assert.match(documentMigration, /public = false/);
 assert.match(documentMigration, /can_view_company_document/);
 assert.match(documentMigration, /Company documents: visible read/);

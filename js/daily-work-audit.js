@@ -80,7 +80,7 @@
           <div><span class="vsas-dwa-eyebrow">VSAS · END-OF-DAY REQUIREMENT</span><h2 id="vsasDwaTitle">${esc(context.title)}</h2><p>${esc(context.hint)}</p></div>
           <button type="button" class="vsas-dwa-close" data-dwa-close aria-label="Close audit">&times;</button>
         </header>
-        <form id="vsasDailyWorkAuditForm" class="vsas-dwa-form">
+        <form id="vsasDailyWorkAuditForm" class="vsas-dwa-form" novalidate>
           <div class="vsas-dwa-section-title"><span>01</span><div><h3>Work activities</h3><p>List the actual tasks you worked on today. Add one entry for each meaningful activity.</p></div></div>
           <div id="vsasDwaActivities" class="vsas-dwa-activities"></div>
           <button type="button" class="vsas-dwa-add" id="vsasDwaAddActivity">+ Add another activity</button>
@@ -95,7 +95,7 @@
           </div>
           <div class="vsas-dwa-field"><label for="vsasDwaNext">Next steps</label><textarea id="vsasDwaNext" maxlength="2500" rows="2" placeholder="What will you continue or complete next working day?"></textarea></div>
           <div class="vsas-dwa-section-title"><span>02</span><div><h3>Supporting evidence</h3><p>Upload screenshots or work samples that support your report. At least one image is required.</p></div></div>
-          <label class="vsas-dwa-upload" for="vsasDwaFiles"><span class="vsas-dwa-upload-icon">↑</span><strong>Select evidence files</strong><span>JPG, PNG or WEBP · Up to ${MAX_FILES} files · 8 MB each</span><input id="vsasDwaFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
+          <label class="vsas-dwa-upload" for="vsasDwaFiles"><span class="vsas-dwa-upload-icon">↑</span><strong>Select evidence files</strong><span>JPG, PNG or WEBP · Up to ${MAX_FILES} files · 8 MB each</span><input id="vsasDwaFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
           <div id="vsasDwaFileList" class="vsas-dwa-file-list" aria-live="polite"></div>
           <p class="vsas-dwa-privacy">Only upload evidence related to company work. Hide client personal information and never upload passwords, access tokens, private keys or confidential security secrets.</p>
           <div id="vsasDwaError" class="vsas-dwa-error" role="alert" hidden></div>
@@ -136,14 +136,24 @@
     const el = modal.querySelector('#vsasDwaError'); el.textContent = message; el.hidden = false;
   }
 
-  async function uploadEvidence(files, userId, date) {
+  function evidenceFileKey(file) {
+    return `${file.name}|${file.size}|${file.lastModified}|${file.type}`;
+  }
+
+  async function uploadEvidence(files, userId, date, uploadedEvidence) {
     const paths = [];
     for (const file of files) {
+      const key = evidenceFileKey(file);
+      if (uploadedEvidence?.has(key)) {
+        paths.push(uploadedEvidence.get(key));
+        continue;
+      }
       const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
       const path = `${userId}/${date}/${crypto.randomUUID()}.${extension}`;
       const { error } = await window.supabaseClient.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
       if (error) throw new Error(`Evidence upload failed: ${error.message}`);
       paths.push(path);
+      uploadedEvidence?.set(key, path);
     }
     return paths;
   }
@@ -179,6 +189,7 @@
     const fileList = modal.querySelector('#vsasDwaFileList');
     let selectedFiles = [];
     const previewUrls = [];
+    const uploadedEvidence = new Map();
     const close = () => {
       previewUrls.splice(0).forEach(url => URL.revokeObjectURL(url));
       modal.remove();
@@ -208,6 +219,13 @@
     filesInput.addEventListener('change', () => {
       const incoming = [...selectedFiles, ...filesInput.files];
       const unique = incoming.filter((file, index, all) => all.findIndex(f => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified) === index);
+      const invalid = unique.find(file => !ALLOWED_TYPES.includes(file.type) || file.size > MAX_FILE_BYTES || file.size === 0);
+      if (invalid) {
+        showError(modal, 'Only JPG, PNG or WEBP images up to 8 MB are allowed. Empty files are not accepted.');
+        filesInput.value = '';
+        renderFileList();
+        return;
+      }
       if (unique.length > MAX_FILES) {
         showError(modal, `You can upload a maximum of ${MAX_FILES} evidence files.`);
         selectedFiles = unique.slice(0, MAX_FILES);
@@ -215,6 +233,8 @@
         selectedFiles = unique;
       }
       filesInput.value = '';
+      const error = modal.querySelector('#vsasDwaError');
+      if (error) error.hidden = true;
       renderFileList();
     });
 
@@ -237,6 +257,8 @@
         if (files.some(f => !ALLOWED_TYPES.includes(f.type) || f.size > MAX_FILE_BYTES || f.size === 0)) return showError(modal, 'One or more files are invalid. Use JPG, PNG or WEBP images up to 8 MB each.');
         submit.disabled = true; submit.textContent = 'Uploading evidence & submitting…';
         modal.querySelectorAll('[data-dwa-close]').forEach(b => b.disabled = true);
+        filesInput.disabled = true;
+        modal.querySelectorAll('.vsas-dwa-remove, .vsas-dwa-file button').forEach(button => { button.disabled = true; });
         try {
           const date = attendanceDate || todayLocal();
           // A previous attempt may have saved the audit but failed at checkout.
@@ -252,7 +274,7 @@
             if (retryCheckoutError || !checkedOut?.check_out) throw new Error('Your audit is saved, but checkout is still pending. Please try again.');
             close(); resolve(true); return;
           }
-          const evidencePaths = await uploadEvidence(files, user.id, date);
+          const evidencePaths = await uploadEvidence(files, user.id, date, uploadedEvidence);
           const payload = {
             attendance_id: attendanceId,
             staff_id: user.id,
@@ -285,6 +307,8 @@
           showError(modal, 'The audit could not be submitted or verified. Your attendance remains checked in. Please try again.');
           submit.disabled = false; submit.textContent = 'Submit audit & check out';
           modal.querySelectorAll('[data-dwa-close]').forEach(b => b.disabled = false);
+          filesInput.disabled = false;
+          modal.querySelectorAll('.vsas-dwa-remove, .vsas-dwa-file button').forEach(button => { button.disabled = false; });
         }
       });
       // The Promise resolves true only after the database accepts the checkout.

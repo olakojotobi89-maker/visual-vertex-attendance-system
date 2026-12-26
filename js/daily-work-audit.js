@@ -161,19 +161,53 @@
   function addActivity(container, index) {
     const row = document.createElement('div');
     row.className = 'vsas-dwa-activity';
+    row.dataset.activityNumber = String(index + 1);
     row.innerHTML = `
       <div class="vsas-dwa-activity-head"><strong>Activity ${index + 1}</strong><button type="button" class="vsas-dwa-remove" aria-label="Remove activity">Remove</button></div>
       <div class="vsas-dwa-grid">
-        <div class="vsas-dwa-field"><label>Task / activity <b>*</b></label><input class="dwa-activity-title" required maxlength="180" placeholder="e.g. Prepared and scheduled Instagram content"></div>
-        <div class="vsas-dwa-field"><label>Outcome / status <b>*</b></label><select class="dwa-activity-status" required><option value="">Select status</option><option value="completed">Completed</option><option value="in_progress">In progress</option><option value="follow_up">Follow-up required</option><option value="blocked">Blocked</option></select></div>
+        <div class="vsas-dwa-field"><label for="dwaActivityTitle${index + 1}">Task / activity <b>*</b></label><input id="dwaActivityTitle${index + 1}" class="dwa-activity-title" maxlength="180" placeholder="e.g. Prepared and scheduled Instagram content" aria-describedby="dwaActivityTitleError${index + 1}"><span class="vsas-dwa-field-error" id="dwaActivityTitleError${index + 1}" role="alert"></span></div>
+        <div class="vsas-dwa-field"><label for="dwaActivityStatus${index + 1}">Outcome / status <b>*</b></label><select id="dwaActivityStatus${index + 1}" class="dwa-activity-status" aria-describedby="dwaActivityStatusError${index + 1}"><option value="completed" selected>Completed</option><option value="in_progress">In progress</option><option value="follow_up">Follow-up required</option><option value="blocked">Blocked</option></select><span class="vsas-dwa-field-error" id="dwaActivityStatusError${index + 1}" role="alert"></span></div>
       </div>
-      <div class="vsas-dwa-field"><label>What did you do? <b>*</b></label><textarea class="dwa-activity-detail" required minlength="10" maxlength="1500" rows="2" placeholder="Describe the work performed and its result..."></textarea></div>`;
-    row.querySelector('.vsas-dwa-remove').addEventListener('click', () => { row.remove(); renumberActivities(container); });
+      <div class="vsas-dwa-field"><label for="dwaActivityDetail${index + 1}">What did you do? <b>*</b></label><textarea id="dwaActivityDetail${index + 1}" class="dwa-activity-detail" minlength="10" maxlength="1500" rows="2" placeholder="Describe the work performed and its result..." aria-describedby="dwaActivityDetailError${index + 1}"></textarea><span class="vsas-dwa-field-error" id="dwaActivityDetailError${index + 1}" role="alert"></span></div>`;
+    row.querySelector('.vsas-dwa-remove').addEventListener('click', () => {
+      if (container.children.length <= 1) {
+        showError(container.closest('.vsas-dwa-modal'), 'Activity 1 must remain. You can remove the other activities, but at least one activity is required.');
+        return;
+      }
+      row.remove();
+      renumberActivities(container);
+    });
     container.appendChild(row);
+    row.querySelectorAll('input, textarea, select').forEach(field => {
+      field.addEventListener('input', () => clearActivityFieldError(field));
+      field.addEventListener('change', () => clearActivityFieldError(field));
+    });
   }
 
   function renumberActivities(container) {
-    [...container.children].forEach((row, i) => row.querySelector('.vsas-dwa-activity-head strong').textContent = `Activity ${i + 1}`);
+    [...container.children].forEach((row, i) => {
+      const number = i + 1;
+      row.dataset.activityNumber = String(number);
+      row.querySelector('.vsas-dwa-activity-head strong').textContent = `Activity ${number}`;
+      const fields = [
+        row.querySelector('.dwa-activity-title'),
+        row.querySelector('.dwa-activity-status'),
+        row.querySelector('.dwa-activity-detail')
+      ];
+      fields.forEach(field => {
+        const suffix = field.classList.contains('dwa-activity-title')
+          ? 'Title'
+          : field.classList.contains('dwa-activity-status')
+            ? 'Status'
+            : 'Detail';
+        field.id = `dwaActivity${suffix}${number}`;
+        field.setAttribute('aria-describedby', `dwaActivity${suffix}Error${number}`);
+        const label = field.closest('.vsas-dwa-field')?.querySelector('label');
+        label?.setAttribute('for', field.id);
+        const error = field.closest('.vsas-dwa-field')?.querySelector('.vsas-dwa-field-error');
+        if (error) error.id = `dwaActivity${suffix}Error${number}`;
+      });
+    });
   }
 
   function collectActivities(modal) {
@@ -182,6 +216,52 @@
       status: row.querySelector('.dwa-activity-status').value,
       detail: row.querySelector('.dwa-activity-detail').value.trim()
     }));
+  }
+
+  function clearActivityFieldError(field) {
+    field.classList.remove('is-invalid');
+    field.removeAttribute('aria-invalid');
+    const error = field.closest('.vsas-dwa-field')?.querySelector('.vsas-dwa-field-error');
+    if (error) error.textContent = '';
+  }
+
+  function validateActivities(modal) {
+    const validStatuses = new Set(['completed', 'in_progress', 'follow_up', 'blocked']);
+    const rows = [...modal.querySelectorAll('.vsas-dwa-activity')];
+    if (!rows.length) {
+      return { valid: false, message: 'Activity 1: Please add at least one work activity.', field: null, row: null };
+    }
+
+    for (let index = 0; index < rows.length; index += 1) {
+      const number = index + 1;
+      const row = rows[index];
+      const title = row.querySelector('.dwa-activity-title');
+      const status = row.querySelector('.dwa-activity-status');
+      const detail = row.querySelector('.dwa-activity-detail');
+      row.querySelectorAll('.is-invalid').forEach(field => clearActivityFieldError(field));
+
+      if (!title.value.trim()) {
+        return showActivityFieldError(row, title, number, 'Please enter an activity title.');
+      }
+      if (!status.value || !validStatuses.has(status.value)) {
+        return showActivityFieldError(row, status, number, 'Please select an activity status.');
+      }
+      if (!detail.value.trim()) {
+        return showActivityFieldError(row, detail, number, 'Please enter an activity description.');
+      }
+    }
+
+    return { valid: true, activities: collectActivities(modal) };
+  }
+
+  function showActivityFieldError(row, field, number, message) {
+    field.classList.add('is-invalid');
+    field.setAttribute('aria-invalid', 'true');
+    const error = field.closest('.vsas-dwa-field')?.querySelector('.vsas-dwa-field-error');
+    if (error) error.textContent = `Activity ${number}: ${message}`;
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(() => field.focus(), 180);
+    return { valid: false, message: `Activity ${number}: ${message}`, field, row };
   }
 
   function showError(modal, message) {
@@ -313,15 +393,19 @@
         auditLog('A', 'Form validation', 'started', { attendanceId, userId: user.id });
         const submit = modal.querySelector('#vsasDwaSubmit');
         if (submit.disabled) return;
-        const activities = collectActivities(modal);
+        const activityValidation = validateActivities(modal);
+        if (!activityValidation.valid) {
+          auditError('A', 'Required activity validation', new Error(activityValidation.message), {
+            attendanceId,
+            missingField: activityValidation.field?.className || null
+          });
+          return showError(modal, activityValidation.message);
+        }
+        const activities = activityValidation.activities;
         const files = [...selectedFiles];
         const summary = modal.querySelector('#vsasDwaSummary').value.trim();
         const projects = modal.querySelector('#vsasDwaProjects').value.trim();
         const tasks = modal.querySelector('#vsasDwaTasks').value.trim();
-        if (!activities.length || activities.some(a => !a.title || !a.status || a.detail.length < 10)) {
-          auditError('A', 'Required activity validation', new Error('Incomplete activity entry'));
-          return showError(modal, 'Complete every activity entry before submitting.');
-        }
         if (summary.length < 20) {
           auditError('A', 'Daily summary validation', new Error('Summary shorter than 20 characters'));
           return showError(modal, 'Please provide a more detailed daily work summary (at least 20 characters).');
